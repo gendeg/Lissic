@@ -42,6 +42,10 @@
     <Content Remove="PackageTests\**" />
     <EmbeddedResource Remove="PackageTests\**" />
     <None Remove="PackageTests\**" />
+    <Compile Remove="AotTests\**" />
+    <Content Remove="AotTests\**" />
+    <EmbeddedResource Remove="AotTests\**" />
+    <None Remove="AotTests\**" />
   </ItemGroup>
 
   <ItemGroup>

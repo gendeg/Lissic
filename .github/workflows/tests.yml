@@ -32,3 +32,7 @@ jobs:
       run: dotnet build --no-restore
     - name: Test
       run: dotnet test --no-build --verbosity normal
+    - name: Native AOT test (net8.0)
+      run: |
+        dotnet publish Tests/AotTests/AotTests.csproj -c Release -r linux-x64 -o Tests/AotTests/bin/aot
+        Tests/AotTests/bin/aot/AotTests
