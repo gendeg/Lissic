@@ -8,6 +8,8 @@ namespace LissicGen;
 [Generator]
 public class LissicTemplateGenerator : IIncrementalGenerator
 {
+    const string DefaultTemplateRoot = "Templates";
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         IncrementalValuesProvider<TemplateRecord?> pathTemplates = context.SyntaxProvider
@@ -52,7 +54,7 @@ public class LissicTemplateGenerator : IIncrementalGenerator
             {
                 options.GlobalOptions.TryGetValue("build_property.MSBuildProjectDirectory", out string? projectDir);
                 options.GlobalOptions.TryGetValue("build_property.LissicTemplateRoot", out string? root);
-                return Path.Combine(projectDir ?? "", root ?? "Templates");
+                return Path.Combine(projectDir ?? "", root ?? DefaultTemplateRoot);
             });
 
         IncrementalValueProvider<string> templateSourceRoot = context.AnalyzerConfigOptionsProvider
@@ -61,7 +63,7 @@ public class LissicTemplateGenerator : IIncrementalGenerator
                 options.GlobalOptions.TryGetValue("build_property.LissicTemplateSourceRoot", out string? srcRoot);
                 options.GlobalOptions.TryGetValue("build_property.MSBuildProjectDirectory", out string? projectDir);
                 if (srcRoot is not null && srcRoot != "_")
-                    return Path.GetFullPath(Path.Combine(projectDir ?? "", srcRoot)).Replace('\\', '/');
+                    return LissicGenUtils.NormalizePath(Path.Combine(projectDir ?? "", srcRoot));
 
                 options.GlobalOptions.TryGetValue("build_property.LissicTemplateRoot", out string? tmplRoot);
                 options.GlobalOptions.TryGetValue("build_property.OutDir", out string? outDir);
@@ -69,8 +71,8 @@ public class LissicTemplateGenerator : IIncrementalGenerator
                 if (string.IsNullOrEmpty(projectDir) || string.IsNullOrEmpty(outDir))
                     return "";
 
-                string sourceAbs = Path.GetFullPath(Path.Combine(projectDir, tmplRoot ?? "Templates")).Replace('\\', '/');
-                string outDirAbs = Path.GetFullPath(outDir).Replace('\\', '/');
+                string sourceAbs = LissicGenUtils.NormalizePath(Path.Combine(projectDir, tmplRoot ?? DefaultTemplateRoot));
+                string outDirAbs = LissicGenUtils.NormalizePath(Path.GetFullPath(outDir));
 
                 int idx = 0;
                 while (idx < sourceAbs.Length && idx < outDirAbs.Length && char.ToLowerInvariant(sourceAbs[idx]) == char.ToLowerInvariant(outDirAbs[idx]))
@@ -105,7 +107,7 @@ public class LissicTemplateGenerator : IIncrementalGenerator
 
                 foreach (AdditionalText file in files)
                 {
-                    string key = Path.GetFullPath(file.Path).Replace('\\', '/');
+                    string key = LissicGenUtils.NormalizePath(file.Path);
                     if (!builder.ContainsKey(key))
                         builder.Add(key, file);
                 }
@@ -249,7 +251,7 @@ public class LissicTemplateGenerator : IIncrementalGenerator
 
         Location? location = templateRecord.Value.TargetClass.Locations.FirstOrDefault();
 
-        string key = Path.GetFullPath(Path.Combine(templateRoot, templateRecord.Value.Content)).Replace('\\', '/');
+        string key = LissicGenUtils.NormalizePath(Path.Combine(templateRoot, templateRecord.Value.Content));
         if (!files.TryGetValue(key, out AdditionalText? sourceFile))
         {
             context.ReportDiagnostic(Diagnostic.Create(Diagnostics.MissingTemplateFile, location, key));
@@ -296,7 +298,7 @@ public class LissicTemplateGenerator : IIncrementalGenerator
 
         string sourceCode = TemplateSourceWriter.Generate(templateRecord.Value, nodes, ignoreRequiredProperties);
 
-        context.AddSource($"Lissic.{templateRecord.Value.TemplateRefName}.g.cs", sourceCode);
+        context.AddSource($"Lissic.{templateRecord.Value.ClassName}.g.cs", sourceCode);
     }
 
     TemplateRecord? GetTemplateRecord(GeneratorAttributeSyntaxContext context, TemplateType expectedType)
@@ -366,7 +368,7 @@ public class LissicTemplateGenerator : IIncrementalGenerator
 
         try
         {
-            nodes = LissicParser.Parse(record.Content, record.TemplateRefName);
+            nodes = LissicParser.Parse(record.Content, record.ClassName);
         }
         catch (TemplateParsingException ex)
         {
@@ -380,10 +382,31 @@ public class LissicTemplateGenerator : IIncrementalGenerator
             foreach (FilterCall filter in variable.Filters)
             {
                 if (!filterNames.Contains(filter.Name))
-                    context.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnknownFilter, location, filter.Name, variable.Name, record.TemplateRefName));
+                    context.ReportDiagnostic(Diagnostic.Create(Diagnostics.UnknownFilter, location, filter.Name, variable.Name, record.ClassName));
             }
         }
 
         return true;
     }
+}
+
+
+internal static class LissicGenUtils
+{
+    internal static string GetVisibility(ISymbol symbol)
+    {
+        return symbol.DeclaredAccessibility switch
+        {
+            Accessibility.Public => "public",
+            Accessibility.Internal => "internal",
+            Accessibility.Private => "private",
+            Accessibility.Protected => "protected",
+            Accessibility.ProtectedAndInternal => "private protected",
+            Accessibility.ProtectedOrInternal => "protected internal",
+            _ => ""
+        };
+    }
+
+    internal static string NormalizePath(string path)
+        => Path.GetFullPath(path).Replace('\\', '/');
 }

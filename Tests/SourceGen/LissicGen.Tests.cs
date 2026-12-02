@@ -132,6 +132,36 @@ private partial class TestPrivateTemplate {}
         Assert.Contains("private partial class TestPrivateTemplate", source);
     }
 
+    // Regression: the template writer and the manifest writer each emit a partial declaration of the
+    // template class, so both must produce the same valid C# modifier for every accessibility.
+    [Theory]
+    [InlineData("public")]
+    [InlineData("internal")]
+    [InlineData("protected")]
+    [InlineData("private")]
+    [InlineData("protected internal")]
+    [InlineData("private protected")]
+    public void NestedTemplate_VisibilityMatchesAcrossGeneratedFiles(string modifier)
+    {
+        string template = $$$"""
+using Lissic;
+
+namespace Tests.FakeSpace;
+
+public partial class Outer
+{
+    [TemplateText("Hello, {{ name }}!")]
+    {{{modifier}}} partial class NestedTemplate {}
+}
+""";
+
+        Assert.Empty(SnapshotRunner.GetCompilationErrors(template));
+
+        string declaration = $"{modifier} partial class NestedTemplate";
+        Assert.Contains(declaration, SnapshotRunner.GetSource(template, "Lissic.NestedTemplate.g.cs"));
+        Assert.Contains(declaration, SnapshotRunner.GetSource(template, "Lissic.Manifest.g.cs"));
+    }
+
     [Fact]
     public void NodesInsideBranchEntries_AreDeclared()
     {

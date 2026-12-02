@@ -1,5 +1,4 @@
 using System.Text;
-using Microsoft.CodeAnalysis;
 
 namespace LissicGen;
 
@@ -95,7 +94,7 @@ namespace Lissic
         for (int i = 0; i < manifestLog.Length; i++)
         {
             TemplateRecord template = manifestLog[i];
-            sb.AppendLine($"            {i} => new(TemplateKind.{(template.Type == TemplateType.Path ? "File" : "Literal")}, @\"{template.Content.Replace("\"", "\"\"")}\", \"{template.TemplateRefName}\"),");
+            sb.AppendLine($"            {i} => new(TemplateKind.{(template.Type == TemplateType.Path ? "File" : "Literal")}, @\"{template.Content.Replace("\"", "\"\"")}\", \"{template.ClassName}\"),");
         }
 
         sb.Append($$"""
@@ -114,7 +113,7 @@ namespace Lissic
         for (int i = 0; i < manifestLog.Length; i++)
         {
             TemplateRecord template = manifestLog[i];
-            string visibility = (template.TargetClass as INamedTypeSymbol)?.DeclaredAccessibility.ToString().ToLower() ?? "public";
+            string visibility = LissicGenUtils.GetVisibility(template.TargetClass);
 
             sb.Append($$"""
 

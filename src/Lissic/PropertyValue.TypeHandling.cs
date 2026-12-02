@@ -161,25 +161,25 @@ public readonly partial struct VariableValue : ITemplateValue
     }
     public static implicit operator VariableValue(string value) => new(value);
 
-    public bool AsBool() => type == VariableValueType.Bool ? rawUnmanagedValue.Bool : throw ThrowKindMismatch(VariableValueType.Bool);
-    public byte AsByte() => type == VariableValueType.Byte ? rawUnmanagedValue.Byte : throw ThrowKindMismatch(VariableValueType.Byte);
-    public sbyte AsSByte() => type == VariableValueType.SByte ? rawUnmanagedValue.SByte : throw ThrowKindMismatch(VariableValueType.SByte);
-    public DateTimeOffset AsDateTimeOffset() => type == VariableValueType.DateTimeOffset ? rawUnmanagedValue.DateTimeOffset : throw ThrowKindMismatch(VariableValueType.DateTimeOffset);
-    public decimal AsDecimal() => type == VariableValueType.Decimal ? rawUnmanagedValue.Decimal : throw ThrowKindMismatch(VariableValueType.Decimal);
-    public double AsDouble() => type == VariableValueType.Double ? rawUnmanagedValue.Double : throw ThrowKindMismatch(VariableValueType.Double);
-    public float AsFloat() => type == VariableValueType.Float ? rawUnmanagedValue.Float : throw ThrowKindMismatch(VariableValueType.Float);
-    public Half AsHalf() => type == VariableValueType.Half ? rawUnmanagedValue.Half : throw ThrowKindMismatch(VariableValueType.Half);
-    public int AsInt() => type == VariableValueType.Int ? rawUnmanagedValue.Int : throw ThrowKindMismatch(VariableValueType.Int);
-    public uint AsUInt() => type == VariableValueType.UInt ? rawUnmanagedValue.UInt : throw ThrowKindMismatch(VariableValueType.UInt);
-    public Int128 AsInt128() => type == VariableValueType.Int128 ? rawUnmanagedValue.Int128 : throw ThrowKindMismatch(VariableValueType.Int128);
-    public UInt128 AsUInt128() => type == VariableValueType.UInt128 ? rawUnmanagedValue.UInt128 : throw ThrowKindMismatch(VariableValueType.UInt128);
-    public long AsLong() => type == VariableValueType.Long ? rawUnmanagedValue.Long : throw ThrowKindMismatch(VariableValueType.Long);
-    public ulong AsULong() => type == VariableValueType.ULong ? rawUnmanagedValue.ULong : throw ThrowKindMismatch(VariableValueType.ULong);
-    public nint AsNInt() => type == VariableValueType.NInt ? rawUnmanagedValue.NInt : throw ThrowKindMismatch(VariableValueType.NInt);
-    public nuint AsNUInt() => type == VariableValueType.NUInt ? rawUnmanagedValue.NUInt : throw ThrowKindMismatch(VariableValueType.NUInt);
-    public short AsShort() => type == VariableValueType.Short ? rawUnmanagedValue.Short : throw ThrowKindMismatch(VariableValueType.Short);
-    public ushort AsUShort() => type == VariableValueType.UShort ? rawUnmanagedValue.UShort : throw ThrowKindMismatch(VariableValueType.UShort);
-    public ReadOnlySpan<byte> AsUtf8Text() => type == VariableValueType.Utf8Text ? rawTextValue.Span : throw ThrowKindMismatch(VariableValueType.Utf8Text);
+    public bool AsBool() => type == VariableValueType.Bool ? rawUnmanagedValue.Bool : throw CreateKindMismatch(VariableValueType.Bool);
+    public byte AsByte() => type == VariableValueType.Byte ? rawUnmanagedValue.Byte : throw CreateKindMismatch(VariableValueType.Byte);
+    public sbyte AsSByte() => type == VariableValueType.SByte ? rawUnmanagedValue.SByte : throw CreateKindMismatch(VariableValueType.SByte);
+    public DateTimeOffset AsDateTimeOffset() => type == VariableValueType.DateTimeOffset ? rawUnmanagedValue.DateTimeOffset : throw CreateKindMismatch(VariableValueType.DateTimeOffset);
+    public decimal AsDecimal() => type == VariableValueType.Decimal ? rawUnmanagedValue.Decimal : throw CreateKindMismatch(VariableValueType.Decimal);
+    public double AsDouble() => type == VariableValueType.Double ? rawUnmanagedValue.Double : throw CreateKindMismatch(VariableValueType.Double);
+    public float AsFloat() => type == VariableValueType.Float ? rawUnmanagedValue.Float : throw CreateKindMismatch(VariableValueType.Float);
+    public Half AsHalf() => type == VariableValueType.Half ? rawUnmanagedValue.Half : throw CreateKindMismatch(VariableValueType.Half);
+    public int AsInt() => type == VariableValueType.Int ? rawUnmanagedValue.Int : throw CreateKindMismatch(VariableValueType.Int);
+    public uint AsUInt() => type == VariableValueType.UInt ? rawUnmanagedValue.UInt : throw CreateKindMismatch(VariableValueType.UInt);
+    public Int128 AsInt128() => type == VariableValueType.Int128 ? rawUnmanagedValue.Int128 : throw CreateKindMismatch(VariableValueType.Int128);
+    public UInt128 AsUInt128() => type == VariableValueType.UInt128 ? rawUnmanagedValue.UInt128 : throw CreateKindMismatch(VariableValueType.UInt128);
+    public long AsLong() => type == VariableValueType.Long ? rawUnmanagedValue.Long : throw CreateKindMismatch(VariableValueType.Long);
+    public ulong AsULong() => type == VariableValueType.ULong ? rawUnmanagedValue.ULong : throw CreateKindMismatch(VariableValueType.ULong);
+    public nint AsNInt() => type == VariableValueType.NInt ? rawUnmanagedValue.NInt : throw CreateKindMismatch(VariableValueType.NInt);
+    public nuint AsNUInt() => type == VariableValueType.NUInt ? rawUnmanagedValue.NUInt : throw CreateKindMismatch(VariableValueType.NUInt);
+    public short AsShort() => type == VariableValueType.Short ? rawUnmanagedValue.Short : throw CreateKindMismatch(VariableValueType.Short);
+    public ushort AsUShort() => type == VariableValueType.UShort ? rawUnmanagedValue.UShort : throw CreateKindMismatch(VariableValueType.UShort);
+    public ReadOnlySpan<byte> AsUtf8Text() => type == VariableValueType.Utf8Text ? rawTextValue.Span : throw CreateKindMismatch(VariableValueType.Utf8Text);
 
     public override string ToString()
     {
@@ -344,7 +344,7 @@ public readonly partial struct VariableValue : ITemplateValue
         return 0;
     }
 
-    public KindMismatchException ThrowKindMismatch(VariableValueType requested)
+    public KindMismatchException CreateKindMismatch(VariableValueType requested)
         => new($"Cannot read a {type} property value as {requested}.");
 }
 

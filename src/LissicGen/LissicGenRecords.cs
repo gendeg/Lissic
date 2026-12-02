@@ -13,7 +13,6 @@ public readonly record struct TemplateRecord : IComparable<TemplateRecord>
     public readonly string Namespace;
     public readonly INamedTypeSymbol[] NestedTypes;
     public readonly ISymbol TargetClass;
-    public readonly string TemplateRefName => TargetClass.Name;
     public readonly TemplateType Type;
 
     public TemplateRecord(string content, ISymbol targetClass, TemplateType type)
@@ -44,12 +43,12 @@ public readonly record struct TemplateRecord : IComparable<TemplateRecord>
 
     public int CompareTo(TemplateRecord other)
     {
-        return TemplateRefName.CompareTo(other.TemplateRefName);
+        return ClassName.CompareTo(other.ClassName);
     }
 
     public readonly bool Equals(TemplateRecord other)
     {
-        return  TemplateRefName == other.TemplateRefName
+        return  ClassName == other.ClassName
             && SymbolEqualityComparer.Default.Equals(TargetClass, other.TargetClass)
             && Content == other.Content 
             && Type == other.Type
@@ -60,7 +59,7 @@ public readonly record struct TemplateRecord : IComparable<TemplateRecord>
     public override int GetHashCode()
     {
         var hashCode = new HashCode();
-        hashCode.Add(TemplateRefName);
+        hashCode.Add(ClassName);
         hashCode.Add(SymbolEqualityComparer.Default.GetHashCode(TargetClass));
         hashCode.Add(Content);
         hashCode.Add(Type);

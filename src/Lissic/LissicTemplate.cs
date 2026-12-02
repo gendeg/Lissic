@@ -19,6 +19,6 @@ public abstract partial class LissicTemplate
     /// <summary>Gets the loop value with attached children, by name.</summary>
     public abstract LoopValue? Get_Loop(ReadOnlySpan<char> name);
 
-    /// <summary>Writes the variable's value; returns false when the variable is unset or unknown.</summary>
+    /// <summary>Writes the variable's value; returns -1 when the variable is unset or unknown.</summary>
     public abstract int Stream_Variable(ReadOnlySpan<char> name, IBufferWriter<byte> writer);
 }

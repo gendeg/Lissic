@@ -14,7 +14,7 @@ internal static class TemplateSourceWriter
         (string properties, string argFields, string branchKeys, string loops, string parts, string variableStrings, string streamProperties, string propertyComments)
             = ParseNodes(templateNodes, templateRecord, ignoreRequiredProperties);
 
-        string visibility = (templateRecord.TargetClass as INamedTypeSymbol)?.DeclaredAccessibility.ToString().ToLower() ?? "public";
+        string visibility = LissicGenUtils.GetVisibility(templateRecord.TargetClass);
 
         StringBuilder sb = new();
 

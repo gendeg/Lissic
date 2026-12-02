@@ -68,7 +68,7 @@ public class LissicOptions
     /// A cycle is defined as a situation where a template indirectly references itself.
     /// References to other instances of the same template will not trigger a cycle.</para>
     /// <para>This option causes a small amount of allocation during template rendering and should be disabled if zero allocation is desired.</para>
-    /// Default is true.
+    /// Default is false.
     /// </summary>
     public bool EnableCycleDetection { get; set; } = false;
     /// <summary>
@@ -90,7 +90,7 @@ public class LissicOptions
     /// <summary>
     /// <para>Sets the behavior for handling unknown branch keys.
     /// This option will only take effect if built in Debug builds and has no effect in Release builds.
-    /// In Release builds, unknown tags will always be skipped silently.</para>
+    /// In Release builds, unknown keys will always be skipped silently.</para>
     /// Default is Skip.
     /// </summary>
     public UnknownBranchKeyDebugMode UnknownBranchKeyDebugMode { get; set; } = UnknownBranchKeyDebugMode.Skip;
@@ -107,16 +107,16 @@ public class LissicOptions
 public enum UnknownBranchKeyDebugMode : byte
 {
     /// <summary>
-    /// Skip unknown tags without any additional action.
+    /// Skip unknown keys without any additional action.
     /// </summary>
     Skip,
     /// <summary>
-    /// <para>Insert the following error message into the output text when an unknown tag is encountered.</para>
+    /// <para>Insert the following error message into the output text when an unknown key is encountered.</para>
     /// "&lt;!-- ERROR: Error Message --&gt;"
     /// </summary>
     InsertErrorText,
     /// <summary>
-    /// Throw a TemplateRenderException exception when an unknown tag is encountered.
+    /// Throw a TemplateRenderException exception when an unknown key is encountered.
     /// </summary>
     ThrowException
 }

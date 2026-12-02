@@ -40,7 +40,6 @@ public class LoopLiteralNameAttribute(int index, string name) : Attribute
 /// <summary>
 /// Defines a class as a template, using the template in the file at the specified path.
 /// </summary>
-/// <param name="name"></param>
 /// <param name="path"></param>
 [AttributeUsage(AttributeTargets.Class)]
 public class TemplatePathAttribute(string path) : Attribute
@@ -52,7 +51,6 @@ public class TemplatePathAttribute(string path) : Attribute
 /// <summary>
 /// Defines a class as a template, using the template text provided directly in the attribute.
 /// </summary>
-/// <param name="name"></param>
 /// <param name="text"></param>
 [AttributeUsage(AttributeTargets.Class)]
 public class TemplateTextAttribute(string text) : Attribute
