@@ -357,7 +357,8 @@ public class DateFormatter : IVariableFormatter
     {
         if (value.Kind != VariableValueType.DateTimeOffset)
         {
-            UnknownTagDebug.Handle(output, $"VariableValue passed to DateFormatter is not a DateTimeOffset");
+            if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+                UnknownTagDebug.Handle(output, $"VariableValue passed to DateFormatter is not a DateTimeOffset");
             return 0;
         }
 

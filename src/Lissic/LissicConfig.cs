@@ -1,5 +1,5 @@
 using System.Buffers;
-using System.Diagnostics;
+using System.ComponentModel;
 using System.Text;
 
 namespace Lissic;
@@ -17,8 +17,11 @@ public static class LissicConfig
     {
         LissicOptions options = LissicConfigurator.InitializeAndGetOptions();
 
-        UnknownBranchKeyDebugMode = options.UnknownBranchKeyDebugMode;
-        UnknownTagDebugMode = options.UnknownTagDebugMode;
+        // Debug handling only applies when the consuming app is built in Debug mode
+        bool debugBuild = LissicConfigurator.IsDebugBuild;
+        UnknownBranchKeyDebugMode = debugBuild ? options.UnknownBranchKeyDebugMode : UnknownBranchKeyDebugMode.Skip;
+        UnknownTagDebugMode = debugBuild ? options.UnknownTagDebugMode : UnknownTagDebugMode.Skip;
+
         EnableCycleDetection = options.EnableCycleDetection;
         OutputSizeThreshold = options.OutputSizeThreshold;
         RecursionDepthLimit = options.RecursionDepthLimit;
@@ -31,9 +34,21 @@ public static class LissicConfigurator
     private static bool _initialized;
     private static readonly object _lock = new();
     private static LissicOptions? _options;
+    private static bool _isDebugBuild;
 
     public static bool IsInitialized => _initialized;
+    public static bool IsDebugBuild => _isDebugBuild;
 
+    // Called by generated code, from a module initializer, to capture if the consuming app is built in debug mode
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void MarkDebugBuild()
+    {
+        lock (_lock)
+        {
+            if (!_initialized)
+                _isDebugBuild = true;
+        }
+    }
 
     public static void SetOptions(LissicOptions options)
     {
@@ -142,7 +157,6 @@ public enum UnknownTagDebugMode : byte
 
 public static class UnknownTagDebug
 {
-    [Conditional("DEBUG")]
     public static void Handle(IBufferWriter<byte> output, string message)
     {
         switch (LissicConfig.UnknownTagDebugMode)
@@ -156,7 +170,6 @@ public static class UnknownTagDebug
         return;
     }
 
-    [Conditional("DEBUG")]
     public static void HandleKey(IBufferWriter<byte> output, string message)
     {
         switch (LissicConfig.UnknownBranchKeyDebugMode)

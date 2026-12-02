@@ -44,6 +44,18 @@ public class LissicConfigTests
 		Assert.True(process.ExitCode == 0, $"Child test process failed.\n{standardOutput}\n{standardError}");
 	}
 
+	// Regression: debug handling must follow the consuming project's build configuration (via the generated
+	// module initializer), not the configuration Lissic.dll itself was compiled with.
+	[Fact]
+	public void IsDebugBuild_MatchesConsumerBuildConfiguration()
+	{
+#if DEBUG
+		Assert.True(LissicConfigurator.IsDebugBuild);
+#else
+		Assert.False(LissicConfigurator.IsDebugBuild);
+#endif
+	}
+
 	[Fact]
 	public void FirstRead_UsesOptionDefaults()
 	{

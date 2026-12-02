@@ -30,7 +30,8 @@ internal sealed class UnknownFilter(string name) : ITemplateFilter
 {
     public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output)
     {
-        UnknownTagDebug.Handle(output, $"Filter '{name}' not found");
+        if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+            UnknownTagDebug.Handle(output, $"Filter '{name}' not found");
         output.Write(input);
         return input.Length;
     }

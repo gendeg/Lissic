@@ -25,7 +25,7 @@ jobs:
     - name: Pack Lissic for PackageTests
       run: |
         dotnet build src/LissicGen/LissicGen.csproj -c Debug
-        dotnet pack src/Lissic/Lissic.csproj -c Debug -o Tests/PackageTests/Packages
+        dotnet pack src/Lissic/Lissic.csproj -c Debug -p:Version=0.0.0-local -o Tests/PackageTests/Packages
     - name: Restore dependencies
       run: dotnet restore
     - name: Build

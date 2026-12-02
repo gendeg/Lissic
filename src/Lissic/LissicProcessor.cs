@@ -1,6 +1,7 @@
 using Lissic.Parsing;
 using Lissic.Tools;
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Lissic;
@@ -59,6 +60,29 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
+    // The following methods are seaprate from the main logic, and use no inlining,
+    // so they are less likley to affect the compiler's inlining decisions
+    // (i.e. before the JIT removes them in Release builds)
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportEmptyBranchKey(IBufferWriter<byte> writer, ReadOnlySpan<char> branchName) =>
+        UnknownTagDebug.Handle(writer, $"Branch key for '{branchName}' is empty.  No branch key was provided or the value is empty.");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportUnknownBranchKey(IBufferWriter<byte> writer, string key, ReadOnlySpan<char> branchName) =>
+        UnknownTagDebug.HandleKey(writer, $"No option found for branch key '{key}' in branch '{branchName}'");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportMissingPart(IBufferWriter<byte> writer, string name) =>
+        UnknownTagDebug.Handle(writer, $"Part '{name}' not found");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportMissingVariable(IBufferWriter<byte> writer, string name) =>
+        UnknownTagDebug.Handle(writer, $"Missing value for variable '{name}'");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportMissingLoop(IBufferWriter<byte> writer, string name) =>
+        UnknownTagDebug.Handle(writer, $"Loop '{name}' not found");
+
     private void ProcessBranch(BranchNode branchNode, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
         string key = template.Get_BranchKey(branchNode.BranchName);
@@ -71,8 +95,8 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
             }
             else
             {
-                UnknownTagDebug.Handle(writer,
-                    $"Branch key for '{branchNode.BranchName}' is empty.  No branch key was provided or the value is empty.");
+                if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+                    ReportEmptyBranchKey(writer, branchNode.BranchName);
                 return;
             }
         }
@@ -89,7 +113,8 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
         }
         else
         {
-            UnknownTagDebug.HandleKey(writer, $"No option found for branch key '{key}' in branch '{branchNode.BranchName}'");
+            if (LissicConfig.UnknownBranchKeyDebugMode != UnknownBranchKeyDebugMode.Skip)
+                ReportUnknownBranchKey(writer, key, branchNode.BranchName);
         }
     }
 
@@ -129,15 +154,16 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
 
         else
         {
-            UnknownTagDebug.Handle(writer, $"Part '{partNode.Name}' not found");
+            if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+                ReportMissingPart(writer, partNode.Name);
         }
     }
 
     private static void ProcessVariable(VariableNode variableNode, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
         int bytesWritten = template.Stream_Variable(variableNode.Name, writer);
-        if (bytesWritten == -1 && variableNode.Required)
-            UnknownTagDebug.Handle(writer, $"Missing value for variable '{variableNode.Name}'");
+        if (bytesWritten == -1 && variableNode.Required && LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+            ReportMissingVariable(writer, variableNode.Name);
         else if (bytesWritten > 0)
             state.BytesWritten += (uint)bytesWritten;
     }
@@ -152,8 +178,8 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
         input.Reset();
         if (template.Stream_Variable(node.Name, input) == -1)
         {
-            if (node.Required)
-                UnknownTagDebug.Handle(writer, $"Missing value for variable '{node.Name}'");
+            if (node.Required && LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+                ReportMissingVariable(writer, node.Name);
             return;
         }
 
@@ -175,7 +201,8 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
 
         if (loop is null)
         {
-            UnknownTagDebug.Handle(writer, $"Loop '{loopNode.Name}' not found");
+            if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+                ReportMissingLoop(writer, loopNode.Name);
         }
 
         if (loop is null) return;

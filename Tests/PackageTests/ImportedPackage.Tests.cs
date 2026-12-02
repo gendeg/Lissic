@@ -152,6 +152,18 @@ public partial class ImportedPackageTests
         Assert.Equal("Loop Test:\nHello, John!  This is Jane!Item: 0\nItem: 1\nItem: 2\n", rendered);
     }
 
+    // Regression: the packaged Lissic.dll may be built in a different configuration than this project,
+    // so debug handling must be enabled by this project's generated module initializer.
+    [Fact]
+    public void IsDebugBuild_MatchesConsumerBuildConfiguration()
+    {
+    #if DEBUG
+        Assert.True(LissicConfigurator.IsDebugBuild);
+    #else
+        Assert.False(LissicConfigurator.IsDebugBuild);
+    #endif
+    }
+
     #if DEBUG
     [Fact]
     public void CanHotReloadPathTemplates()
