@@ -1,3 +1,12 @@
+#### Version 0.3.1 (2026-Dec-02)
+
+- Fix `UnknownBranchKeyDebugMode` and `UnknownTagDebugMode` options not working, even in debug builds
+- Fix bug where compound visibility (e.g. "protected internal") would not compile
+- `VariableValue`'s `ThrowKindMismatch` renamed to `CreateKindMismatch`
+- Fix several minor documentation errors
+- Add Native AOT build test project to CI
+
+
 #### Version 0.3.0 (2026-Nov-24)
 
 - BREAKING: Old deprecated syntax is removed
