@@ -1,5 +1,5 @@
 using System.Buffers;
-using System.Text;
+using Lissic.Tools;
 
 namespace Lissic.Filters.BuiltIn;
 
@@ -11,17 +11,12 @@ namespace Lissic.Filters.BuiltIn;
 public class TrimEndFilter : IFilterFactory
 {
     public static ITemplateFilter Create(ReadOnlySpan<string> args) => new TrimEndFilter();
+
     public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output)
     {
-        int start = 0;
-        int end = input.Length;
+        int end = Utf8Scan.SkipWhiteSpaceBackward(input, 0);
 
-        while (end > start && Rune.DecodeLastFromUtf8(input[..end], out Rune currentRune, out int bytesConsumed) == OperationStatus.Done && Rune.IsWhiteSpace(currentRune))
-        {
-            end -= bytesConsumed;
-        }
-
-        output.Write(input[start..end]);
-        return end - start;
+        output.Write(input[..end]);
+        return end;
     }
 }

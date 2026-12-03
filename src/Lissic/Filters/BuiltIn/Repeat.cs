@@ -22,15 +22,30 @@ public class RepeatFilter : IFilterFactory
     }
 
     public static ITemplateFilter Create(ReadOnlySpan<string> args) => new RepeatFilter(args[0]);
+
     public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output)
     {
-        if ((ulong)(input.Length * _count) > LissicConfig.OutputSizeThreshold)
-            throw new TemplateRenderException($"Repeat filter will exceed the threshold of {LissicConfig.OutputSizeThreshold} bytes.");
+        long total = (long)input.Length * _count;
+        if (total == 0)
+            return 0;
 
-        for (int i = 0; i < _count; i++)
+        ulong threshold = LissicConfig.OutputSizeThreshold;
+        if (threshold > 0 && (ulong)total > threshold)  // 0 means no limit
+            throw new TemplateRenderException($"Repeat filter will exceed the threshold of {threshold} bytes.");
+        if (total > int.MaxValue)
+            throw new TemplateRenderException($"Repeat filter output of {total} bytes is too large for a buffer.");
+
+        Span<byte> outSpan = output.GetSpan((int)total);
+        input.CopyTo(outSpan);
+        int filled = input.Length;
+        while (filled < total)
         {
-            output.Write(input);
+            int chunk = (int)Math.Min(filled, total - filled);
+            outSpan[..chunk].CopyTo(outSpan[filled..]);
+            filled += chunk;
         }
-        return input.Length * _count;
+
+        output.Advance((int)total);
+        return (int)total;
     }
 }

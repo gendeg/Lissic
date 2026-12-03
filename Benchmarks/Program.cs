@@ -4,8 +4,8 @@ namespace Benchmarks;
 
 internal class Program
 {
-    static void Main(string[] _)
+    static void Main(string[] args)
     {
-        BenchmarkRunner.Run(typeof(Program).Assembly);
+        BenchmarkRunner.Run(typeof(Program).Assembly, args: args);
     }
 }

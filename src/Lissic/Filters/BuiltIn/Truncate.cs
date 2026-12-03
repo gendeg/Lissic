@@ -1,5 +1,5 @@
+using Lissic.Tools;
 using System.Buffers;
-using System.Text;
 
 namespace Lissic.Filters.BuiltIn;
 
@@ -18,34 +18,14 @@ public class TruncateFilter : IFilterFactory
     }
 
     public static ITemplateFilter Create(ReadOnlySpan<string> args) => new TruncateFilter(args[0]);
+
     public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output)
     {
-        int idx = 0;
-        int totalBytesConsumed = 0;
+        int length = _maxLength >= 0
+            ? Utf8Scan.SkipForward(input, _maxLength)
+            : input.Length - Utf8Scan.SkipBackward(input, (uint)-(long)_maxLength);
 
-        if (_maxLength >= 0)
-        {
-            while (idx != _maxLength)
-            {
-                if (Rune.DecodeFromUtf8(input[totalBytesConsumed..], out Rune _, out int bytesConsumed) != OperationStatus.Done)
-                    break;
-                idx++;
-                totalBytesConsumed += bytesConsumed;
-            }
-        }
-        else
-        {
-            totalBytesConsumed = input.Length;
-            while (idx != _maxLength)
-            {
-                if (Rune.DecodeLastFromUtf8(input[..totalBytesConsumed], out _, out int bytesConsumed) != OperationStatus.Done)
-                    break;
-                idx--;
-                totalBytesConsumed -= bytesConsumed;
-            }
-        }
-
-        output.Write(input[..totalBytesConsumed]);
-        return totalBytesConsumed; 
+        output.Write(input[..length]);
+        return length;
     }
 }

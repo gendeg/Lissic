@@ -423,6 +423,57 @@ public class LissicProcessorTests
 			return Task.CompletedTask;
 		});
 
+	// Fails on 0.3.1: a threshold of 0 means "no limit", but Repeat treats it as a limit of 0 bytes
+	[Fact]
+	public Task RepeatFilter_ZeroThresholdDisablesTheLimit() =>
+		RunWithOptions(nameof(RepeatFilter_ZeroThresholdDisablesTheLimit), new LissicOptions
+		{
+			OutputSizeThreshold = 0
+		}, () =>
+		{
+			ArrayBufferWriter<byte> output = new();
+
+			Assert.Equal(3, new RepeatFilter("3").Apply("x"u8, output));
+			Assert.Equal("xxx", Encoding.UTF8.GetString(output.WrittenSpan));
+			return Task.CompletedTask;
+		});
+
+	// Fails on 0.3.1: 65,536 x 65,537 = 4,295,032,832 bytes, which wraps to 65,536 in 32-bit arithmetic,
+	// so the size check passes and the filter starts writing 4 GB
+	[Fact]
+	public Task RepeatFilter_SizeCheckDoesNotOverflow() =>
+		RunWithOptions(nameof(RepeatFilter_SizeCheckDoesNotOverflow), new LissicOptions
+		{
+			OutputSizeThreshold = 10 * 1024 * 1024
+		}, () =>
+		{
+			CappedBufferWriter output = new(16 * 1024 * 1024);
+
+			TemplateRenderException exception = Assert.Throws<TemplateRenderException>(
+				() => new RepeatFilter("65537").Apply(new byte[65536], output));
+
+			Assert.Contains("Repeat filter will exceed the threshold of 10485760 bytes", exception.Message);
+			Assert.Equal(0, output.WrittenCount);
+			return Task.CompletedTask;
+		});
+
+	// Fails on 0.3.1: with no limit, 65,536 x 65,536 = 4 GB wraps to 0 in 32-bit arithmetic and the filter
+	// starts writing 4 GB.  Output over int.MaxValue bytes can't be returned, so it should be refused.
+	[Fact]
+	public Task RepeatFilter_RefusesOutputLargerThanABufferWithoutALimit() =>
+		RunWithOptions(nameof(RepeatFilter_RefusesOutputLargerThanABufferWithoutALimit), new LissicOptions
+		{
+			OutputSizeThreshold = 0
+		}, () =>
+		{
+			CappedBufferWriter output = new(16 * 1024 * 1024);
+
+			Assert.Throws<TemplateRenderException>(() => new RepeatFilter("65536").Apply(new byte[65536], output));
+
+			Assert.Equal(0, output.WrittenCount);
+			return Task.CompletedTask;
+		});
+
 	[Fact]
 	public Task RenderToBuffer_CountsLiteralVariableAndFilterBytesAtThreshold() =>
 		RunWithOptions(nameof(RenderToBuffer_CountsLiteralVariableAndFilterBytesAtThreshold), new LissicOptions
@@ -1012,6 +1063,38 @@ public class LissicProcessorTests
 
 
     /* Helper methods for creating test templates and rigs */
+
+	// Throws instead of growing past its capacity, so a missing size check fails fast rather than writing gigabytes
+	private sealed class CappedBufferWriter(int capacity) : IBufferWriter<byte>
+	{
+		private readonly ArrayBufferWriter<byte> inner = new();
+
+		public int WrittenCount => inner.WrittenCount;
+
+		public void Advance(int count)
+		{
+			EnsureCapacity(count);
+			inner.Advance(count);
+		}
+
+		public Memory<byte> GetMemory(int sizeHint = 0)
+		{
+			EnsureCapacity(sizeHint);
+			return inner.GetMemory(sizeHint);
+		}
+
+		public Span<byte> GetSpan(int sizeHint = 0)
+		{
+			EnsureCapacity(sizeHint);
+			return inner.GetSpan(sizeHint);
+		}
+
+		private void EnsureCapacity(int count)
+		{
+			if ((long)inner.WrittenCount + count > capacity)
+				throw new InvalidOperationException($"CappedBufferWriter capacity of {capacity} bytes exceeded.");
+		}
+	}
 
 	private static string RenderToText(LissicProcessor processor, LissicTemplate template)
 	{

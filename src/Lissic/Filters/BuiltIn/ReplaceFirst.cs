@@ -10,21 +10,26 @@ namespace Lissic.Filters.BuiltIn;
 [FilterName("replaceFirst")]
 public class ReplaceFirstFilter(string needle, string replacement) : IFilterFactory
 {
-    private readonly ReadOnlyMemory<byte> needle = Encoding.UTF8.GetBytes(needle);
-    private readonly ReadOnlyMemory<byte> replacement = Encoding.UTF8.GetBytes(replacement);
+    private readonly byte[] needle = Encoding.UTF8.GetBytes(needle);
+    private readonly byte[] replacement = Encoding.UTF8.GetBytes(replacement);
 
     public static ITemplateFilter Create(ReadOnlySpan<string> args) => new ReplaceFirstFilter(args[0], args[1]);
+
     public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output)
     {
-        int foundIndex = input.IndexOf(needle.Span);
-        if (foundIndex == -1)
+        int found = input.IndexOf(needle);
+        if (found == -1)
         {
             output.Write(input);
             return input.Length;
         }
-        output.Write(input[..foundIndex]);
-        output.Write(replacement.Span);
-        output.Write(input[(foundIndex + needle.Span.Length)..]);
-        return input.Length - needle.Span.Length + replacement.Span.Length;
+
+        int length = input.Length - needle.Length + replacement.Length;
+        Span<byte> outSpan = output.GetSpan(length);
+        input[..found].CopyTo(outSpan);
+        replacement.CopyTo(outSpan[found..]);
+        input[(found + needle.Length)..].CopyTo(outSpan[(found + replacement.Length)..]);
+        output.Advance(length);
+        return length;
     }
 }

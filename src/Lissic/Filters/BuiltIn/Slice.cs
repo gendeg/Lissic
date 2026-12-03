@@ -1,5 +1,5 @@
 using System.Buffers;
-using System.Text;
+using Lissic.Tools;
 
 namespace Lissic.Filters.BuiltIn;
 
@@ -20,50 +20,16 @@ public class SliceFilter : IFilterFactory
     }
 
     public static ITemplateFilter Create(ReadOnlySpan<string> args) => new SliceFilter(args[0], args[1]);
+
     public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output)
     {
-        int startValue = _start;
-        int lengthValue = Math.Max(0, _length);
+        // (uint)-(long) gives the magnitude of a negative start, including int.MinValue
+        int start = _start >= 0
+            ? Utf8Scan.SkipForward(input, _start)
+            : input.Length - Utf8Scan.SkipBackward(input, (uint)-(long)_start);
+        int length = Utf8Scan.SkipForward(input[start..], Math.Max(0, _length));
 
-        int idx = 0;
-        int totalBytesConsumed = 0;
-        int startByteIndex;
-        int bytesConsumed;
-
-        if (startValue >= 0)
-        {
-            while (idx != startValue)
-            {
-                if (Rune.DecodeFromUtf8(input[totalBytesConsumed..], out Rune _, out bytesConsumed) != OperationStatus.Done)
-                    break;
-                idx++;
-                totalBytesConsumed += bytesConsumed;
-            }
-            startByteIndex = totalBytesConsumed;
-        }
-        else
-        {
-            totalBytesConsumed = input.Length;
-            while (idx != startValue)
-            {
-                if (Rune.DecodeLastFromUtf8(input[..totalBytesConsumed], out _, out bytesConsumed) != OperationStatus.Done)
-                    break;
-                idx--;
-                totalBytesConsumed -= bytesConsumed;
-            }
-            startByteIndex = totalBytesConsumed;
-        }
-
-        idx = 0;
-        while (idx != lengthValue)
-        {
-            if (Rune.DecodeFromUtf8(input[totalBytesConsumed..], out _, out bytesConsumed) != OperationStatus.Done)
-                break;
-            idx++;
-            totalBytesConsumed += bytesConsumed;
-        }
-
-        output.Write(input[startByteIndex..totalBytesConsumed]);
-        return totalBytesConsumed - startByteIndex;
+        output.Write(input.Slice(start, length));
+        return length;
     }
 }
