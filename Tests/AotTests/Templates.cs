@@ -7,6 +7,10 @@ namespace Lissic.AotTests;
 [TemplateText("{{ text }}|{{ number }}|{{ big }}|{{ ratio }}|{{ price }}|{{ flag }}|{{ letter }}|{{ utf8 }}")]
 public partial class ValueKinds {}
 
+// Numbers that WriteTo formats through its fast paths, and values just past them
+[TemplateText("{{ wholeFloat }}|{{ fractionFloat }}|{{ wholeDouble }}|{{ bigDouble }}|{{ negativeZero }}|{{ money }}|{{ tiny }}|{{ wholeHalf }}|{{ roundedHalf }}|{{ huge }}")]
+public partial class NumberKinds {}
+
 [TemplateText("Hello, {{ name }}!{{ title? }}")]
 public partial class OptionalVariable {}
 

@@ -32,6 +32,22 @@ Check("Value kinds", "text|42|9000000000|2.5|1.25|True|x|bytes", () => processor
     utf8 = "bytes"u8.ToArray()
 }));
 
+// The unit tests run on .NET 10 only; this runs the number fast paths on .NET 8 (and under Native AOT)
+Check("Number kinds", "-42|0.5|999999999999999|1E+17|-0|20.00|0.0000001|-4094|8210|-170141183460469231731687303715884105728",
+    () => processor.RenderToString(new NumberKinds
+    {
+        wholeFloat = -42f,
+        fractionFloat = 0.5f,
+        wholeDouble = 999_999_999_999_999d,
+        bigDouble = 1e17,
+        negativeZero = -0d,
+        money = 20.00m,
+        tiny = 0.0000001m,
+        wholeHalf = (Half)(-4094f),
+        roundedHalf = (Half)8208f,
+        huge = Int128.MinValue
+    }));
+
 Check("Optional variable", "Hello, Ann!", () => processor.RenderToString(new OptionalVariable { name = "Ann" }));
 
 // Path templates are read from disk next to the executable at startup

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Text;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Lissic;
@@ -242,32 +243,55 @@ public readonly partial struct VariableValue : ITemplateValue
                 return bytesWritten;
 
             case VariableValueType.Decimal:
-                span = writer.GetSpan(32);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Decimal, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
+                return WriteDecimal(rawUnmanagedValue.Decimal, writer);
 
             case VariableValueType.Double:
+                double d = rawUnmanagedValue.Double;
+                // Whole number fast path; whole numbers below 1e15 print the same as the equivalent integer
+                if (d > -1e15d && d < 1e15d && (long)d == d && (d != 0 || !double.IsNegative(d)))
+                {
+                    span = writer.GetSpan(20);
+                    Utf8Formatter.TryFormat((long)d, span, out bytesWritten);
+                    writer.Advance(bytesWritten);
+                    return bytesWritten;
+                }
+
                 span = writer.GetSpan(32);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Double, span, out bytesWritten))
+                if (Utf8Formatter.TryFormat(d, span, out bytesWritten))
                     writer.Advance(bytesWritten);
                 return bytesWritten;
 
             case VariableValueType.Float:
+                float f = rawUnmanagedValue.Float;
+                // Whole number fast path; whole numbers below 1e7 print the same as the equivalent integer
+                if (f > -1e7f && f < 1e7f && (int)f == f && (f != 0 || !float.IsNegative(f)))
+                {
+                    span = writer.GetSpan(11);
+                    Utf8Formatter.TryFormat((int)f, span, out bytesWritten);
+                    writer.Advance(bytesWritten);
+                    return bytesWritten;
+                }
+
                 span = writer.GetSpan(32);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Float, span, out bytesWritten))
+                if (Utf8Formatter.TryFormat(f, span, out bytesWritten))
                     writer.Advance(bytesWritten);
                 return bytesWritten;
 
             case VariableValueType.Half:
-                Span<char> charSpan = stackalloc char[32];
-                if (rawUnmanagedValue.Half.TryFormat(charSpan, out int charsWritten))
+                float h = (float)rawUnmanagedValue.Half;
+                // Whole number fast path; whole numbers below 4096 print the same as the equivalent integer
+                if (h > -4096f && h < 4096f && (int)h == h && (h != 0 || !float.IsNegative(h)))
                 {
-                    Span<byte> writeSpan = writer.GetSpan(32);
-                    int written = Encoding.UTF8.GetBytes(charSpan[..charsWritten], writeSpan);
-                    writer.Advance(written);
+                    span = writer.GetSpan(11);
+                    Utf8Formatter.TryFormat((int)h, span, out bytesWritten);
+                    writer.Advance(bytesWritten);
+                    return bytesWritten;
                 }
-                return charsWritten;
+
+                span = writer.GetSpan(32);
+                if (rawUnmanagedValue.Half.TryFormat(span, out bytesWritten, default, CultureInfo.InvariantCulture))
+                    writer.Advance(bytesWritten);
+                return bytesWritten;
 
             case VariableValueType.Int:
                 span = writer.GetSpan(11);
@@ -282,24 +306,16 @@ public readonly partial struct VariableValue : ITemplateValue
                 return bytesWritten;
 
             case VariableValueType.Int128:
-                charSpan = stackalloc char[40];
-                if (rawUnmanagedValue.Int128.TryFormat(charSpan, out charsWritten))
-                {
-                    Span<byte> writeSpan = writer.GetSpan(40);
-                    int written = Encoding.UTF8.GetBytes(charSpan[..charsWritten], writeSpan);
-                    writer.Advance(written);
-                }
-                return charsWritten;
+                span = writer.GetSpan(40);
+                if (rawUnmanagedValue.Int128.TryFormat(span, out bytesWritten, default, CultureInfo.InvariantCulture))
+                    writer.Advance(bytesWritten);
+                return bytesWritten;
 
             case VariableValueType.UInt128:
-                charSpan = stackalloc char[40];
-                if (rawUnmanagedValue.UInt128.TryFormat(charSpan, out charsWritten))
-                {
-                    Span<byte> writeSpan = writer.GetSpan(40);
-                    int written = Encoding.UTF8.GetBytes(charSpan[..charsWritten], writeSpan);
-                    writer.Advance(written);
-                }
-                return charsWritten;
+                span = writer.GetSpan(40);
+                if (rawUnmanagedValue.UInt128.TryFormat(span, out bytesWritten, default, CultureInfo.InvariantCulture))
+                    writer.Advance(bytesWritten);
+                return bytesWritten;
 
             case VariableValueType.Long:
                 span = writer.GetSpan(20);
@@ -346,6 +362,66 @@ public readonly partial struct VariableValue : ITemplateValue
 
     public KindMismatchException CreateKindMismatch(VariableValueType requested)
         => new($"Cannot read a {type} property value as {requested}.");
+}
+
+
+public readonly partial struct VariableValue
+{
+    // Manually formats decimal and writes as UTF-8 bytes when value fits in 64-bits
+    // Falls back to Utf8Formatter when too large
+    private static int WriteDecimal(decimal d, IBufferWriter<byte> writer)
+    {
+        DecBits bits = default;
+        decimal.GetBits(d, bits);
+
+        // bits[0] through bits[2] are the 96-bit integer part of decimal, so bits[2] == 0 means the integer can fit in a 64-bit ulong
+        if (bits[2] == 0)
+        {
+            ulong digitsValue = (uint)bits[0] | ((ulong)(uint)bits[1] << 32);
+            int scale = (bits[3] >> 16) & 0xFF;
+            Span<byte> span = writer.GetSpan(32);
+            int pos = 0;
+
+            // add sign if negative
+            if (bits[3] < 0 && digitsValue != 0)
+                span[pos++] = (byte)'-';
+            
+            // write digits
+            Utf8Formatter.TryFormat(digitsValue, span[pos..], out int digits);
+            int length = pos + digits;
+
+            // add decimal point, if needed
+            if (scale > 0)
+            {
+                if (digits > scale)
+                {
+                    int point = length - scale;
+                    span.Slice(point, scale).CopyTo(span[(point + 1)..]);
+                    span[point] = (byte)'.';
+                    length++;
+                }
+                else  // requires padding result with additional zeros
+                {
+                    int zeros = scale - digits;
+                    span.Slice(pos, digits).CopyTo(span[(pos + 2 + zeros)..]);
+                    span[pos] = (byte)'0';
+                    span[pos + 1] = (byte)'.';
+                    span.Slice(pos + 2, zeros).Fill((byte)'0');
+                    length = pos + 2 + scale;
+                }
+            }
+            writer.Advance(length);
+            return length;
+        }
+
+        // fallback for large decimals
+        Span<byte> fallback = writer.GetSpan(32);
+        if (Utf8Formatter.TryFormat(d, fallback, out int n)) writer.Advance(n);
+        return n;
+    }
+
+    [InlineArray(4)]
+    struct DecBits { private int element; }
 }
 
 
