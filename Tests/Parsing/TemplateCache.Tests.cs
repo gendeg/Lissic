@@ -45,7 +45,7 @@ public class TemplateCacheTests
 		await cache.Initialize(new TestManifest(new TemplateEntry(TemplateKind.Literal, "{{branch.color[red=>name | tc_noop]}}", "branch")));
 
 		BranchNode branch = Assert.IsType<BranchNode>(Assert.Single(cache.Get(0)));
-		ITemplateNode[] entry = branch.BranchEntries["red"];
+		TemplateNode[] entry = branch.BranchEntries["red"];
 		Assert.IsType<FilteredVariableNode>(Assert.Single(entry));
 	}
 
@@ -94,7 +94,7 @@ public class TemplateCacheTests
 		AssertTemplateNodes(cache.Get(0), "Hello ", "person", "!");
 		AssertTemplateNodes(cache.Get(1), "Header ", "name", "!");
 		HtmlNode farewell = Assert.IsType<HtmlNode>(Assert.Single(cache.Get(2)));
-		Assert.Equal("Goodbye", Encoding.UTF8.GetString(farewell.Html.Span));
+		Assert.Equal("Goodbye", Encoding.UTF8.GetString(farewell.Html));
 	}
 
 	[Fact]
@@ -154,8 +154,8 @@ public class TemplateCacheTests
 
 		HtmlNode literal = Assert.IsType<HtmlNode>(Assert.Single(cache.Get(0)));
 		HtmlNode file = Assert.IsType<HtmlNode>(Assert.Single(cache.Get(1)));
-		Assert.Equal("Static", Encoding.UTF8.GetString(literal.Html.Span));
-		Assert.Equal("After", Encoding.UTF8.GetString(file.Html.Span));
+		Assert.Equal("Static", Encoding.UTF8.GetString(literal.Html));
+		Assert.Equal("After", Encoding.UTF8.GetString(file.Html));
 	}
 
 	[Fact]
@@ -188,8 +188,8 @@ public class TemplateCacheTests
 
 		Assert.Throws<FileNotFoundException>(
 			() => cache.ReloadPathTemplates(manifest, TestContext.Current.CancellationToken));
-		Assert.Equal("First after", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(0))).Html.Span));
-		Assert.Equal("Second before", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(1))).Html.Span));
+		Assert.Equal("First after", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(0))).Html));
+		Assert.Equal("Second before", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(1))).Html));
 	}
 
 	[Fact]
@@ -212,8 +212,8 @@ public class TemplateCacheTests
 
 		Assert.Throws<TemplateParsingException>(
 			() => cache.ReloadPathTemplates(manifest, TestContext.Current.CancellationToken));
-		Assert.Equal("First after", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(0))).Html.Span));
-		Assert.Equal("Second before", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(1))).Html.Span));
+		Assert.Equal("First after", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(0))).Html));
+		Assert.Equal("Second before", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(cache.Get(1))).Html));
 	}
 
 	[Fact]
@@ -234,12 +234,12 @@ public class TemplateCacheTests
 			() => cache.ReloadPathTemplates(manifest, cancellation.Token));
 	}
 
-	private static void AssertTemplateNodes(ITemplateNode[] nodes, string before, string variableName, string after)
+	private static void AssertTemplateNodes(TemplateNode[] nodes, string before, string variableName, string after)
 	{
 		Assert.Equal(3, nodes.Length);
-		Assert.Equal(before, Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html.Span));
+		Assert.Equal(before, Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html));
 		Assert.Equal(variableName, Assert.IsType<VariableNode>(nodes[1]).Name);
-		Assert.Equal(after, Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html.Span));
+		Assert.Equal(after, Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html));
 	}
 
 	private sealed class NoOpFilter(string[] args) : IFilterFactory

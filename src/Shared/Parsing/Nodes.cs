@@ -4,20 +4,84 @@ namespace Lissic.Parsing;
 
 
 
-internal interface ITemplateNode {}
-
-
-internal readonly struct BranchNode(string branchName, Dictionary<string, ITemplateNode[]> branchEntries, bool required, bool hasDefault) : ITemplateNode
+internal abstract class TemplateNode(NodeType type)
 {
-    public ReadOnlySpan<char> BranchName => branchName;
-    public IReadOnlyDictionary<string, ITemplateNode[]> BranchEntries => branchEntries;
+    public readonly NodeType Type = type;
+}
 
-    // flags: bit 0 = required, bit 1 = hasDefault
-    private readonly byte flags = required ?
-        hasDefault ? (byte)(2 + 1) : (byte)(0 + 1) :
-        hasDefault ? (byte)(2 + 0) : (byte)(0 + 0);
-    public bool HasDefault => (flags & 2) != 0;
-    public bool Required => (flags & 1) != 0;
+
+internal sealed class BranchNode : TemplateNode
+{
+    private readonly string branchName;
+    public ReadOnlySpan<char> BranchName => branchName;
+    public IReadOnlyDictionary<string, TemplateNode[]> BranchEntries { get; }
+    public TemplateNode[] DefaultOption { get; }
+    public bool HasDefault { get; }
+    internal readonly string[] Keys;
+    internal readonly TemplateNode[][] Options;
+    public bool Required { get; }   
+
+    public BranchNode(string branchName, Dictionary<string, TemplateNode[]> branchEntries, bool required) : base(NodeType.Branch)
+    {
+        this.branchName = branchName;
+        BranchEntries = branchEntries;
+        Keys = new string[branchEntries.Count];
+        Options = new TemplateNode[branchEntries.Count][];
+
+        int i = 0;
+        foreach (KeyValuePair<string, TemplateNode[]> entry in branchEntries)
+        {
+            Keys[i] = entry.Key;
+            Options[i++] = entry.Value;
+        }
+        
+        Required = required;
+        HasDefault = branchEntries.ContainsKey("_");
+        DefaultOption = HasDefault ? branchEntries["_"] : [];
+    }
+}
+
+
+#if !IN_SOURCE_GENERATOR
+internal sealed class FilteredVariableNode(VariableNode variable, ITemplateFilter[] filters) : TemplateNode(NodeType.FilteredVariable)
+{
+    public ITemplateFilter[] Filters => filters;
+    public string Name => variable.Name;
+    public bool Required => variable.Required;
+}
+#endif
+
+
+internal sealed class HtmlNode(byte[] html) : TemplateNode(NodeType.Html)
+{
+    public byte[] Html => html;
+
+    public void WriteTo(IBufferWriter<byte> writer)
+    {
+        writer.Write(html);
+    }
+}
+
+
+internal sealed class PartNode(string name, bool required) : TemplateNode(NodeType.Part)
+{
+    public string Name => name;
+    public bool Required => required;
+}
+
+
+internal sealed class VariableNode(string name, bool required, FilterCall[]? filters = null) : TemplateNode(NodeType.Variable)
+{
+    public FilterCall[] Filters => filters ?? [];
+    public string Name => name;
+    public bool Required => required;
+}
+
+
+internal sealed class LoopNode(string name, bool required) : TemplateNode(NodeType.Loop)
+{
+    public string Name => name;
+    public bool Required => required;
 }
 
 
@@ -28,44 +92,12 @@ internal readonly struct FilterCall(string name, string[] args)
 }
 
 
-#if !IN_SOURCE_GENERATOR
-internal readonly struct FilteredVariableNode(VariableNode variable, ITemplateFilter[] filters) : ITemplateNode
+internal enum NodeType : byte
 {
-    public ITemplateFilter[] Filters => filters;
-    public string Name => variable.Name;
-    public bool Required => variable.Required;
-}
-#endif
-
-
-internal readonly struct HtmlNode(byte[] html) : ITemplateNode
-{
-    public ReadOnlyMemory<byte> Html => html;
-
-    public void WriteTo(IBufferWriter<byte> writer)
-    {
-        writer.Write(html.AsSpan());
-    }
-}
-
-
-internal readonly struct PartNode(string name, bool required) : ITemplateNode
-{
-    public string Name => name;
-    public bool Required => required;
-}
-
-
-internal readonly struct VariableNode(string name, bool required, FilterCall[]? filters = null) : ITemplateNode
-{
-    public FilterCall[] Filters => filters ?? [];
-    public string Name => name;
-    public bool Required => required;
-}
-
-
-internal readonly struct LoopNode(string name, bool required) : ITemplateNode
-{
-    public string Name => name;
-    public bool Required => required;
+    Html,
+    Variable,
+    FilteredVariable,
+    Part,
+    Loop,
+    Branch
 }

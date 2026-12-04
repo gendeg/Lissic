@@ -804,6 +804,55 @@ public class LissicProcessorTests
 		Assert.Equal("D", rig.Processor.RenderToString(new TestTemplate(0)));
 	}
 
+	// A generated template returns a null key when its BranchValue property is unset
+	[Theory]
+	[InlineData("[{{branch.color[red => \"R\", _ => \"D\"]}}]", "[D]")]
+	[InlineData("[{{branch.color[red => \"R\", blue => \"B\"]}}]", "[]")]
+	public async Task RenderToString_NullBranchKeyBehavesLikeAnEmptyKey(string text, string expected)
+	{
+		using TestRig rig = await CreateRig(text);
+
+		Assert.Equal(expected, rig.Processor.RenderToString(new TestTemplate(0).SetBranchKey("color", null)));
+	}
+
+
+	/* Branches: more than 8 options (looked up by dictionary rather than a linear scan) */
+
+	private const string NineOptions =
+		"[{{branch.k[a => \"A\", b => \"B\", c => \"C\", d => \"D\", e => \"E\", f => \"F\", g => \"G\", h => \"H\", i => \"I\"]}}]";
+
+	private const string NineOptionsWithDefault =
+		"[{{branch.k[a => \"A\", b => \"B\", c => \"C\", d => \"D\", e => \"E\", f => \"F\", g => \"G\", h => \"H\", _ => \"Z\"]}}]";
+
+	[Theory]
+	[InlineData("a", "[A]")]
+	[InlineData("e", "[E]")]
+	[InlineData("i", "[I]")]
+	[InlineData("j", "[]")]   // unknown key, no default: omitted
+	[InlineData("A", "[]")]   // keys are case-sensitive
+	[InlineData("", "[]")]
+	[InlineData(null, "[]")]
+	public async Task RenderToString_BranchWithManyOptionsFindsEachKey(string? key, string expected)
+	{
+		using TestRig rig = await CreateRig(NineOptions);
+
+		Assert.Equal(expected, rig.Processor.RenderToString(new TestTemplate(0).SetBranchKey("k", key)));
+	}
+
+	[Theory]
+	[InlineData("a", "[A]")]
+	[InlineData("h", "[H]")]
+	[InlineData("x", "[Z]")]
+	[InlineData("_", "[Z]")]
+	[InlineData("", "[Z]")]
+	[InlineData(null, "[Z]")]
+	public async Task RenderToString_BranchWithManyOptionsUsesTheDefault(string? key, string expected)
+	{
+		using TestRig rig = await CreateRig(NineOptionsWithDefault);
+
+		Assert.Equal(expected, rig.Processor.RenderToString(new TestTemplate(0).SetBranchKey("k", key)));
+	}
+
 	[Fact]
 	public async Task RenderToString_DefaultOptionCanBeACommand()
 	{
@@ -1265,7 +1314,7 @@ public class LissicProcessorTests
 	private sealed class TestTemplate(int index) : LissicTemplate
 	{
 		private readonly Dictionary<string, string> properties = [];
-		private readonly Dictionary<string, string> branchKeys = [];
+		private readonly Dictionary<string, string?> branchKeys = [];
 		private readonly Dictionary<string, LissicTemplate> parts = [];
 		private readonly Dictionary<string, LoopValue> loops = [];
 
@@ -1277,7 +1326,8 @@ public class LissicProcessorTests
 			return this;
 		}
 
-		public TestTemplate SetBranchKey(string name, string key)
+		// A key set to null is returned as null, like a generated template's unset BranchValue property
+		public TestTemplate SetBranchKey(string name, string? key)
 		{
 			branchKeys[name] = key;
 			return this;
@@ -1296,7 +1346,7 @@ public class LissicProcessorTests
 		}
 
 		public override string Get_BranchKey(ReadOnlySpan<char> keyName) =>
-			branchKeys.GetValueOrDefault(keyName.ToString()) ?? "";
+			branchKeys.TryGetValue(keyName.ToString(), out string? key) ? key! : "";
 
 		public override LissicTemplate? Get_Part(ReadOnlySpan<char> name) =>
 			parts.GetValueOrDefault(name.ToString());

@@ -9,9 +9,9 @@ public class ParseTemplateTests
     [Fact]
     public void Parse_PlainText_ReturnsSingleHtmlNode()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("Hello World", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("Hello World", "TestTemplate");
         HtmlNode html = Assert.IsType<HtmlNode>(Assert.Single(nodes));
-        Assert.Equal("Hello World", Encoding.UTF8.GetString(html.Html.Span));
+        Assert.Equal("Hello World", Encoding.UTF8.GetString(html.Html));
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public class ParseTemplateTests
     [Fact]
     public void Parse_CommandOnly_ReturnsSingleCommandNodeWithNoSurroundingHtml()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{part.name}}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{part.name}}", "TestTemplate");
         PartNode cmd = Assert.IsType<PartNode>(Assert.Single(nodes));
         Assert.Equal("name", cmd.Name.ToString());
     }
@@ -31,18 +31,18 @@ public class ParseTemplateTests
     [Fact]
     public void Parse_TextCommandText_ReturnsThreeNodesInOrder()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("A{{x}}B", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("A{{x}}B", "TestTemplate");
 
         Assert.Equal(3, nodes.Length);
-        Assert.Equal("A", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html.Span));
+        Assert.Equal("A", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html));
         Assert.IsType<VariableNode>(nodes[1]);
-        Assert.Equal("B", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html.Span));
+        Assert.Equal("B", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html));
     }
 
     [Fact]
     public void Parse_ConsecutiveCommands_NoHtmlNodeBetween()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{a}}{{b}}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{a}}{{b}}", "TestTemplate");
 
         Assert.Equal(2, nodes.Length);
         Assert.All(nodes, n => Assert.IsType<VariableNode>(n));
@@ -81,7 +81,7 @@ public class ParseTemplateTests
     [Fact]
     public void Parse_RuntimeMode_ParsesFilters()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("a {{ name | upper }} b", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("a {{ name | upper }} b", "TestTemplate");
         VariableNode variable = Assert.Single(nodes.OfType<VariableNode>());
 
         Assert.Equal("upper", Assert.Single(variable.Filters).Name);
@@ -95,7 +95,7 @@ public class ParseTemplateTests
     [InlineData("forEach.name", typeof(LoopNode))]
     public void ParseTag_RecognizesAllCommandTypes(string command, Type expected)
     {
-        ITemplateNode node = LissicParser.ParseTag(command.AsSpan(), "TestTemplate", 0);
+        TemplateNode node = LissicParser.ParseTag(command.AsSpan(), "TestTemplate", 0);
         Assert.IsType(expected, node);
         switch (node)
         {
@@ -114,7 +114,7 @@ public class ParseTemplateTests
     [Fact]
     public void ParseTag_TypeIsCaseInsensitive()
     {
-        ITemplateNode node = LissicParser.ParseTag("PART.name", "TestTemplate", 0);
+        TemplateNode node = LissicParser.ParseTag("PART.name", "TestTemplate", 0);
         PartNode part = Assert.IsType<PartNode>(node);
         Assert.Equal("name", part.Name.ToString());
     }
@@ -122,7 +122,7 @@ public class ParseTemplateTests
     [Fact]
     public void ParseTag_TrimsWhitespaceAroundTypeAndValue_ButPreservesValueCase()
     {
-        ITemplateNode node = LissicParser.ParseTag("  part.Name  ", "TestTemplate", 0);
+        TemplateNode node = LissicParser.ParseTag("  part.Name  ", "TestTemplate", 0);
         PartNode part = Assert.IsType<PartNode>(node);
         Assert.Equal("Name", part.Name.ToString());
     }
@@ -141,7 +141,7 @@ public class ParseTemplateTests
     [InlineData("loop.name?", typeof(LoopNode))]
     public void ParseTag_IgnoresQuestionMark(string command, Type expected)
     {
-        ITemplateNode node = LissicParser.ParseTag(command.AsSpan(), "TestTemplate", 0);
+        TemplateNode node = LissicParser.ParseTag(command.AsSpan(), "TestTemplate", 0);
         Assert.IsType(expected, node);
         switch (node)
         {
@@ -194,7 +194,7 @@ public class ParseTagNameTests
     [InlineData("{{ branch.\u0928\u093E\u092E [a => \"A\"] }}", typeof(BranchNode))]
     public void Parse_OtherTagsNamedWithALegalCSharpIdentifier_AreAccepted(string template, Type expected)
     {
-        ITemplateNode node = Assert.Single(LissicParser.Parse(template, "TestTemplate"));
+        TemplateNode node = Assert.Single(LissicParser.Parse(template, "TestTemplate"));
 
         Assert.IsType(expected, node);
         string name = node switch
@@ -233,16 +233,16 @@ public class ParseBranchTests
     private static BranchNode ParseSingleBranch(string template)
         => Assert.IsType<BranchNode>(Assert.Single(LissicParser.Parse(template, "TestTemplate")));
 
-    private static string HtmlText(ITemplateNode node)
-        => Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(node).Html.Span);
+    private static string HtmlText(TemplateNode node)
+        => Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(node).Html);
 
-    private static string SingleHtmlText(ITemplateNode[] entry)
+    private static string SingleHtmlText(TemplateNode[] entry)
         => HtmlText(Assert.Single(entry));
 
     [Fact]
     public void Parse_BranchWithLiteralOption_ProducesBranchNodeWithExpectedNameAndEntry()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{branch.color[red=>'Red']}}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{branch.color[red=>'Red']}}", "TestTemplate");
         BranchNode branch = Assert.IsType<BranchNode>(Assert.Single(nodes));
 
         Assert.Equal("color", branch.BranchName.ToString());
@@ -252,12 +252,12 @@ public class ParseBranchTests
     [Fact]
     public void Parse_BranchWithLiteralOption_EntryContentMatchesLiteralText()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{branch.color[red=>'Red']}}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{branch.color[red=>'Red']}}", "TestTemplate");
         BranchNode branch = Assert.IsType<BranchNode>(Assert.Single(nodes));
 
-        ITemplateNode[] entry = branch.BranchEntries["red"];
+        TemplateNode[] entry = branch.BranchEntries["red"];
         HtmlNode html = Assert.IsType<HtmlNode>(Assert.Single(entry));
-        Assert.Equal("Red", Encoding.UTF8.GetString(html.Html.Span));
+        Assert.Equal("Red", Encoding.UTF8.GetString(html.Html));
     }
 
     [Fact]
@@ -325,7 +325,7 @@ public class ParseBranchTests
     [Fact]
     public void Parse_PermissibleWhitespaceInCommandTrimsCorrectly()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{  branch.color  [red=>name]}}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{  branch.color  [red=>name]}}", "TestTemplate");
         BranchNode branch = Assert.IsType<BranchNode>(Assert.Single(nodes));
         Assert.Equal("color", branch.BranchName);
     }
@@ -336,7 +336,7 @@ public class ParseBranchTests
     [InlineData("{{ branch.color [ green => part.name ] }}", "green")]
     public void Parse_BranchOptions_TrimsWhitespaceCorrectly(string template, string expectedKey)
     {
-        ITemplateNode[] nodes = LissicParser.Parse(template, "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse(template, "TestTemplate");
         BranchNode branch = Assert.IsType<BranchNode>(Assert.Single(nodes));
 
         Assert.Equal("color", branch.BranchName);
@@ -348,10 +348,10 @@ public class ParseBranchTests
     [Fact]
     public void Parse_TrimsWhitespaceCorrectly_MulitpleParts()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{ branch.color [ red => name ] }} some text here {{ branch.colorer [ blue => part.namer ] }}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{ branch.color [ red => name ] }} some text here {{ branch.colorer [ blue => part.namer ] }}", "TestTemplate");
         BranchNode redBranch = Assert.IsType<BranchNode>(nodes[0]);
         HtmlNode textNode = Assert.IsType<HtmlNode>(nodes[1]);
-        Assert.Equal(" some text here ", Encoding.UTF8.GetString(textNode.Html.Span));
+        Assert.Equal(" some text here ", Encoding.UTF8.GetString(textNode.Html));
         BranchNode blueBranch = Assert.IsType<BranchNode>(nodes[2]);
 
         Assert.Equal("color", redBranch.BranchName);
@@ -378,11 +378,11 @@ public class ParseBranchTests
     [Fact]
     public void Parse_DoubleCloseBracketInLiteral_ParsesCorrectly()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{branch.greeting[a=>'x }} y }} z', b=>part.sub]}}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{branch.greeting[a=>'x }} y }} z', b=>part.sub]}}", "TestTemplate");
         BranchNode branch = Assert.IsType<BranchNode>(nodes[0]);
         Assert.True(branch.BranchEntries.ContainsKey("a"));
         HtmlNode html = Assert.IsType<HtmlNode>(branch.BranchEntries["a"][0]);
-        Assert.Equal("x }} y }} z", Encoding.UTF8.GetString(html.Html.Span));
+        Assert.Equal("x }} y }} z", Encoding.UTF8.GetString(html.Html));
         Assert.True(branch.BranchEntries.ContainsKey("b"));
         PartNode part = Assert.IsType<PartNode>(branch.BranchEntries["b"][0]);
         Assert.Equal("sub", part.Name);
@@ -556,7 +556,7 @@ public class ParseBranchTests
     {
         BranchNode branch = ParseSingleBranch("{{ branch.c [a => (\"Hi {{ name }}!\")] }}");
 
-        ITemplateNode[] entry = branch.BranchEntries["a"];
+        TemplateNode[] entry = branch.BranchEntries["a"];
         Assert.Equal(3, entry.Length);
         Assert.Equal("name", Assert.IsType<VariableNode>(entry[1]).Name);
     }
@@ -585,7 +585,7 @@ public class ParseBranchTests
     public void Parse_QuotedLiteral_ParsesEmbeddedTags()
     {
         BranchNode branch = ParseSingleBranch("{{branch.q[a => \"Hi {{ name }}, see {{ part.footer }}!\"]}}");
-        ITemplateNode[] entry = branch.BranchEntries["a"];
+        TemplateNode[] entry = branch.BranchEntries["a"];
 
         Assert.Equal(5, entry.Length);
         Assert.Equal("Hi ", HtmlText(entry[0]));
@@ -626,7 +626,7 @@ public class ParseBranchTests
     public void Parse_NestedBranchInQuotedLiteral_ParsesCorrectly(string template)
     {
         BranchNode branch = ParseSingleBranch(template);
-        ITemplateNode[] entry = branch.BranchEntries["red"];
+        TemplateNode[] entry = branch.BranchEntries["red"];
 
         Assert.Equal(3, entry.Length);
         Assert.Equal("<div>", HtmlText(entry[0]));
@@ -895,7 +895,7 @@ public class ParseBranchTests
     [InlineData("{{ branch.c [a => x] }} ,=>", " ,=>")]
     public void Parse_CommaAndFatArrowAfterBranch_AreTemplateText(string template, string expectedText)
     {
-        ITemplateNode[] nodes = LissicParser.Parse(template, "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse(template, "TestTemplate");
 
         Assert.Equal(2, nodes.Length);
         BranchNode branch = Assert.IsType<BranchNode>(nodes[0]);
@@ -906,7 +906,7 @@ public class ParseBranchTests
     [Fact]
     public void Parse_CommaAndFatArrowAfterBranch_FollowedByAnotherTag()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{ branch.c [a => x] }} a, b => c {{ name }}", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{ branch.c [a => x] }} a, b => c {{ name }}", "TestTemplate");
 
         Assert.Equal(3, nodes.Length);
         Assert.IsType<BranchNode>(nodes[0]);
@@ -919,7 +919,7 @@ public class ParseBranchTests
     {
         BranchNode outer = ParseSingleBranch("{{ branch.c [a => \"{{ branch.d [b => x] }} p, q => r\"] }}");
 
-        ITemplateNode[] inner = outer.BranchEntries["a"];
+        TemplateNode[] inner = outer.BranchEntries["a"];
         Assert.Equal(2, inner.Length);
         Assert.IsType<BranchNode>(inner[0]);
         Assert.Equal(" p, q => r", HtmlText(inner[1]));
@@ -1138,14 +1138,14 @@ public class ParseFiltersTests
     [Fact]
     public void Parse_ClosingTagInsideQuotedArg_SurroundingTextAndTags()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("a {{ name | f(\"}}\") }} b {{ other }} c", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("a {{ name | f(\"}}\") }} b {{ other }} c", "TestTemplate");
 
         Assert.Equal(5, nodes.Length);
-        Assert.Equal("a ", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html.Span));
+        Assert.Equal("a ", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html));
         Assert.Equal(["}}"], Assert.Single(Assert.IsType<VariableNode>(nodes[1]).Filters).Args);
-        Assert.Equal(" b ", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html.Span));
+        Assert.Equal(" b ", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html));
         Assert.Equal("other", Assert.IsType<VariableNode>(nodes[3]).Name);
-        Assert.Equal(" c", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[4]).Html.Span));
+        Assert.Equal(" c", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[4]).Html));
     }
 
     [Theory]
@@ -1167,11 +1167,11 @@ public class ParseFiltersTests
     [Fact]
     public void Parse_ClosingTagInsideQuotedArg_InBranchOption_FollowedByText()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("{{ branch.c [a => name | f(\"}}\")] }} after", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("{{ branch.c [a => name | f(\"}}\")] }} after", "TestTemplate");
 
         Assert.Equal(2, nodes.Length);
         Assert.IsType<BranchNode>(nodes[0]);
-        Assert.Equal(" after", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[1]).Html.Span));
+        Assert.Equal(" after", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[1]).Html));
     }
 
     [Fact]
@@ -1179,7 +1179,7 @@ public class ParseFiltersTests
     {
         BranchNode branch = Assert.IsType<BranchNode>(Assert.Single(LissicParser.Parse("{{ branch.c [a => \"<b>{{ name | f('}}') }}</b>\"] }}", "TestTemplate")));
 
-        ITemplateNode[] entry = branch.BranchEntries["a"];
+        TemplateNode[] entry = branch.BranchEntries["a"];
         Assert.Equal(3, entry.Length);
         Assert.Equal(["}}"], Assert.Single(Assert.IsType<VariableNode>(entry[1]).Filters).Args);
     }
@@ -1264,7 +1264,7 @@ public class ParseParenthesesTests
     [InlineData("{{ (loop.header?) }}", typeof(LoopNode), false)]
     public void Parse_ParenthesizedPartsAndLoops(string template, Type expected, bool required)
     {
-        ITemplateNode node = Assert.Single(LissicParser.Parse(template, "TestTemplate"));
+        TemplateNode node = Assert.Single(LissicParser.Parse(template, "TestTemplate"));
 
         Assert.IsType(expected, node);
         switch (node)
@@ -1289,7 +1289,7 @@ public class ParseParenthesesTests
         BranchNode branch = Assert.IsType<BranchNode>(Assert.Single(LissicParser.Parse(template, "TestTemplate")));
 
         Assert.Equal("color", branch.BranchName.ToString());
-        Assert.Equal("Red", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(branch.BranchEntries["red"])).Html.Span));
+        Assert.Equal("Red", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(Assert.Single(branch.BranchEntries["red"])).Html));
     }
 
     [Fact]
@@ -1303,12 +1303,12 @@ public class ParseParenthesesTests
     [Fact]
     public void Parse_ParenthesizedTagsWithSurroundingText()
     {
-        ITemplateNode[] nodes = LissicParser.Parse("(a) {{ (name) }} (b)", "TestTemplate");
+        TemplateNode[] nodes = LissicParser.Parse("(a) {{ (name) }} (b)", "TestTemplate");
 
         Assert.Equal(3, nodes.Length);
-        Assert.Equal("(a) ", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html.Span));
+        Assert.Equal("(a) ", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[0]).Html));
         Assert.Equal("name", Assert.IsType<VariableNode>(nodes[1]).Name);
-        Assert.Equal(" (b)", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html.Span));
+        Assert.Equal(" (b)", Encoding.UTF8.GetString(Assert.IsType<HtmlNode>(nodes[2]).Html));
     }
 
     [Theory]

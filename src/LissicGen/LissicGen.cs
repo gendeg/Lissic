@@ -309,7 +309,7 @@ internal static class Lissic_BuildMode
                 templateRecord.Value.ClassName));
         }
 
-        if (!TryParseTemplate(context, templateRecord.Value, filterNames, out ITemplateNode[] nodes))
+        if (!TryParseTemplate(context, templateRecord.Value, filterNames, out TemplateNode[] nodes))
             return;
 
         string sourceCode = TemplateSourceWriter.Generate(templateRecord.Value, nodes, ignoreRequiredProperties);
@@ -378,7 +378,7 @@ internal static class Lissic_BuildMode
         return templateRecord;
     }
 
-    static bool TryParseTemplate(SourceProductionContext context, TemplateRecord record, ImmutableHashSet<string> filterNames, out ITemplateNode[] nodes)
+    static bool TryParseTemplate(SourceProductionContext context, TemplateRecord record, ImmutableHashSet<string> filterNames, out TemplateNode[] nodes)
     {
         Location? location = record.TargetClass.Locations.FirstOrDefault();
 

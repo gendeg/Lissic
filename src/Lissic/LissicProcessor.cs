@@ -37,8 +37,8 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
 
         try
         {
-            ITemplateNode[] nodes = partCache.Get(template.Template_Index);
-            foreach (ITemplateNode node in nodes)
+            TemplateNode[] nodes = partCache.Get(template.Template_Index);
+            foreach (TemplateNode node in nodes)
             {
                 ProcessNode(node, template, writer, ref state);
                 if (LissicConfig.OutputSizeThreshold > 0 && state.BytesWritten > LissicConfig.OutputSizeThreshold)
@@ -86,25 +86,43 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
     private void ProcessBranch(BranchNode branchNode, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
         string key = template.Get_BranchKey(branchNode.BranchName);
+        TemplateNode[]? nodes = null;
 
         if (string.IsNullOrEmpty(key))
         {
-            if (branchNode.HasDefault)
-            {
-                key = "_";
-            }
-            else
+            if (!branchNode.HasDefault)
             {
                 if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
                     ReportEmptyBranchKey(writer, branchNode.BranchName);
                 return;
             }
+            nodes = branchNode.DefaultOption;
+        }
+        else
+        {
+            if (branchNode.Keys.Length <= 8)
+            {
+                for (int i = 0; i < branchNode.Keys.Length; i++)
+                {
+                    if (string.Equals(branchNode.Keys[i], key))
+                    {
+                        nodes = branchNode.Options[i];
+                        break;
+                    }
+                }
+            }
+            else
+                branchNode.BranchEntries.TryGetValue(key, out nodes);
+
+            if (nodes is null && branchNode.HasDefault)
+            {
+                nodes = branchNode.DefaultOption;
+            }
         }
 
-        var entries = branchNode.BranchEntries;
-        if (entries.TryGetValue(key, out ITemplateNode[]? nodes) || (branchNode.HasDefault && entries.TryGetValue("_", out nodes)))
+        if (nodes is not null)
         {
-            foreach (ITemplateNode node in nodes)
+            foreach (TemplateNode node in nodes)
             {
                 ProcessNode(node, template, writer, ref state);
                 if (LissicConfig.OutputSizeThreshold > 0 && state.BytesWritten > LissicConfig.OutputSizeThreshold)
@@ -118,28 +136,29 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
         }
     }
 
-    private void ProcessNode<T>(T node, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state) where T : ITemplateNode
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void ProcessNode(TemplateNode node, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
-        switch (node)
+        switch (node.Type)
         {
-            case BranchNode branchNode:
-                ProcessBranch(branchNode, template, writer, ref state);
+            case NodeType.Branch:
+                ProcessBranch((BranchNode)node, template, writer, ref state);
                 break;
-            case HtmlNode htmlNode:
-                writer.Write(htmlNode.Html.Span);
-                state.BytesWritten += (uint)htmlNode.Html.Length;
+            case NodeType.Html:
+                writer.Write(((HtmlNode)node).Html);
+                state.BytesWritten += (uint)((HtmlNode)node).Html.Length;
                 break;
-            case PartNode partNode:
-                ProcessPart(partNode, template, writer, ref state);
+            case NodeType.Part:
+                ProcessPart((PartNode)node, template, writer, ref state);
                 break;
-            case VariableNode variableNode:
-                ProcessVariable(variableNode, template, writer, ref state);
+            case NodeType.Variable:
+                ProcessVariable((VariableNode)node, template, writer, ref state);
                 break;
-            case FilteredVariableNode filteredNode:
-                ProcessFilteredVariable(filteredNode, template, writer, ref state);
+            case NodeType.FilteredVariable:
+                ProcessFilteredVariable((FilteredVariableNode)node, template, writer, ref state);
                 break;
-            case LoopNode loopNode:
-                ProcessLoop(loopNode, template, writer, ref state);
+            case NodeType.Loop:
+                ProcessLoop((LoopNode)node, template, writer, ref state);
                 break;
         }
     }

@@ -5,15 +5,15 @@ namespace Lissic.Parsing;
 
 public class TemplateCache
 {
-    private ITemplateNode[][] cache = [];
+    private TemplateNode[][] cache = [];
     private bool initialized = false;
 
-    internal ITemplateNode[] Get(int index) => cache[index];
+    internal TemplateNode[] Get(int index) => cache[index];
 
     public async Task Initialize(ITemplateManifest manifest)
     {
         string templateDirectory = Path.Combine(AppContext.BaseDirectory, manifest.TemplateRoot);
-        cache = new ITemplateNode[manifest.Count][];
+        cache = new TemplateNode[manifest.Count][];
 
         List<(int index, string Name, string Path, Task<string>)> readTasks = [];
 
@@ -70,16 +70,16 @@ public class TemplateCache
         }
     }
 
-    private static ITemplateNode[] ParseTemplate(string text, string templateName)
+    private static TemplateNode[] ParseTemplate(string text, string templateName)
     {
-        ITemplateNode[] nodes = LissicParser.Parse(text, templateName);
+        TemplateNode[] nodes = LissicParser.Parse(text, templateName);
         ResolveFilters(nodes, templateName);
         return nodes;
     }
 
     // Replaces filtered VariableNode instances with FilteredVariableNode instances
     // Handled at runtime because the filter registry data isn't readily available to the parser at compile time
-    private static void ResolveFilters(ITemplateNode[] nodes, string templateName)
+    private static void ResolveFilters(TemplateNode[] nodes, string templateName)
     {
         for (int i = 0; i < nodes.Length; i++)
         {
@@ -89,7 +89,7 @@ public class TemplateCache
                     nodes[i] = new FilteredVariableNode(variable, CreateFilters(variable, templateName));
                     break;
                 case BranchNode branch:
-                    foreach (ITemplateNode[] entry in branch.BranchEntries.Values)
+                    foreach (TemplateNode[] entry in branch.BranchEntries.Values)
                         ResolveFilters(entry, templateName);
                     break;
             }

@@ -17,9 +17,9 @@ internal static class LissicParser
     }
     #endif
 
-    internal static ITemplateNode[] Parse(ReadOnlySpan<char> templateText, string templateName, int parseIdx = 0)
+    internal static TemplateNode[] Parse(ReadOnlySpan<char> templateText, string templateName, int parseIdx = 0)
     {
-        List<ITemplateNode> nodes = [];
+        List<TemplateNode> nodes = [];
         int pos = 0;
 
         while (pos < templateText.Length)
@@ -66,7 +66,7 @@ internal static class LissicParser
             throw new TemplateParsingException($"Expected '[' for branch: {branchName} in template: {templateName}, near position: {parseIdx + pos}.");
         pos++;
 
-        Dictionary<string, ITemplateNode[]> options = new(2);
+        Dictionary<string, TemplateNode[]> options = new(2);
         while (true)
         {
             int optionEnd = FindOptionEnd(content, pos);
@@ -100,10 +100,10 @@ internal static class LissicParser
         if (pos < content.Length)
             throw new TemplateParsingException($"Unexpected text after branch options in branch: '{branchName}', in template: {templateName}, near position: {parseIdx + pos}.");
 
-        return new BranchNode(branchName, options, tag.Required, options.ContainsKey("_"));
+        return new BranchNode(branchName, options, tag.Required);
     }
 
-    internal static void ParseBranchOption(Dictionary<string, ITemplateNode[]> options, ReadOnlySpan<char> option, string branchName, string templateName, int parseIdx)
+    internal static void ParseBranchOption(Dictionary<string, TemplateNode[]> options, ReadOnlySpan<char> option, string branchName, string templateName, int parseIdx)
     {
         int fatArrow = option.IndexOf("=>");
         if (fatArrow == -1)
@@ -240,7 +240,7 @@ internal static class LissicParser
         }
     }
 
-    internal static ITemplateNode ParseTag(ReadOnlySpan<char> content, string templateName, int parseIdx)
+    internal static TemplateNode ParseTag(ReadOnlySpan<char> content, string templateName, int parseIdx)
     {
         ReadOnlySpan<char> tagContent = content.Trim();
 

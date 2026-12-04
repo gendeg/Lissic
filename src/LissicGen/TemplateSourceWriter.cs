@@ -8,7 +8,7 @@ namespace LissicGen;
 
 internal static class TemplateSourceWriter
 {
-    public static string Generate(TemplateRecord templateRecord, ITemplateNode[] templateNodes, bool ignoreRequiredProperties)
+    public static string Generate(TemplateRecord templateRecord, TemplateNode[] templateNodes, bool ignoreRequiredProperties)
     {
 
         (string properties, string argFields, string branchKeys, string loops, string parts, string variableStrings, string streamProperties, string propertyComments)
@@ -136,7 +136,7 @@ namespace {{templateRecord.Namespace}};
         return typeNamespace + record.FormatterType.Name;
     }
 
-    private static (string name, bool required)? GetNodeProperties(ITemplateNode node) => node switch
+    private static (string name, bool required)? GetNodeProperties(TemplateNode node) => node switch
     {
         BranchNode branch => (branch.BranchName.ToString(), branch.Required),
         LoopNode loop => (loop.Name, loop.Required),
@@ -172,7 +172,7 @@ namespace {{templateRecord.Namespace}};
     }
 
     internal static (string properties, string argFields, string branchKeys, string loops, string parts, string variableStrings, string streamProperties, string propertyComments)
-        ParseNodes(ITemplateNode[] templateNodes, TemplateRecord templateRecord, bool ignoreRequiredProperties)
+        ParseNodes(TemplateNode[] templateNodes, TemplateRecord templateRecord, bool ignoreRequiredProperties)
     {
         StringBuilder sbProperties = new();
         StringBuilder sbPropertyComments = new();
@@ -183,17 +183,17 @@ namespace {{templateRecord.Namespace}};
         StringBuilder sbVariableStrings = new();
         StringBuilder sbStreamProperties = new();
 
-        ITemplateNode[] allNodes = [.. EnumerateAllNodes(templateNodes)];
+        TemplateNode[] allNodes = [.. EnumerateAllNodes(templateNodes)];
 
         Dictionary<string, bool> isRequired = [];
-        foreach (ITemplateNode node in allNodes)
+        foreach (TemplateNode node in allNodes)
         {
             if (GetNodeProperties(node) is (string name, bool required))
                 isRequired[name] = isRequired.TryGetValue(name, out bool alreadyRequired) ? alreadyRequired | required : required;
         }
 
         HashSet<string> declared = [];
-        foreach (ITemplateNode node in allNodes)
+        foreach (TemplateNode node in allNodes)
         {
             if (GetNodeProperties(node) is not (string name, _) || !declared.Add(name))
                 continue;
@@ -234,17 +234,17 @@ namespace {{templateRecord.Namespace}};
     }
 
     // Enumerates all template nodes, including nested nodes within branch entries
-    internal static IEnumerable<ITemplateNode> EnumerateAllNodes(IEnumerable<ITemplateNode> nodes)
+    internal static IEnumerable<TemplateNode> EnumerateAllNodes(IEnumerable<TemplateNode> nodes)
     {
-        foreach (ITemplateNode node in nodes)
+        foreach (TemplateNode node in nodes)
         {
             yield return node;
 
             if (node is BranchNode branch)
             {
-                foreach (ITemplateNode[] entry in branch.BranchEntries.Values)
+                foreach (TemplateNode[] entry in branch.BranchEntries.Values)
                 {
-                    foreach (ITemplateNode nested in EnumerateAllNodes(entry))
+                    foreach (TemplateNode nested in EnumerateAllNodes(entry))
                         yield return nested;
                 }
             }
