@@ -193,24 +193,33 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
         scratchB ??= new PooledByteWriter(256);
         ITemplateFilter[] filters = node.Filters;
 
-        PooledByteWriter input = scratchA;
-        input.Reset();
-        if (template.Stream_Variable(node.Name, input) == -1)
+        ReadOnlySpan<byte> input;
+        PooledByteWriter? holder = null;   // the scratch buffer holding input, or null when input is the variable's own bytes
+        if (template.Get_VariableUtf8(node.Name, out ReadOnlySpan<byte> text))
+            input = text;
+        else
         {
-            if (node.Required && LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
-                ReportMissingVariable(writer, node.Name);
-            return;
+            scratchA.Reset();
+            if (template.Stream_Variable(node.Name, scratchA) == -1)
+            {
+                if (node.Required && LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+                    ReportMissingVariable(writer, node.Name);
+                return;
+            }
+            input = scratchA.WrittenSpan;
+            holder = scratchA;
         }
 
-        // Each filter reads the buffer the previous one wrote; the last writes to the caller's writer.
+        // Each filter reads the previous result and writes to the other scratch buffer; the last writes to the caller's writer
         for (int i = 0; i < filters.Length - 1; i++)
         {
-            PooledByteWriter output = ReferenceEquals(input, scratchA) ? scratchB : scratchA;
+            PooledByteWriter output = ReferenceEquals(holder, scratchA) ? scratchB : scratchA;
             output.Reset();
-            filters[i].Apply(input.WrittenSpan, output);
-            input = output;
+            filters[i].Apply(input, output);
+            input = output.WrittenSpan;
+            holder = output;
         }
-        int bytesWritten = filters[^1].Apply(input.WrittenSpan, writer);
+        int bytesWritten = filters[^1].Apply(input, writer);
         state.BytesWritten += (uint)bytesWritten;
     }
 

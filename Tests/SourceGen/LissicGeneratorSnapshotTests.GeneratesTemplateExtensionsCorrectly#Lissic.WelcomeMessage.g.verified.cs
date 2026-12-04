@@ -32,7 +32,7 @@ public partial class WelcomeMessage : LissicTemplate
 
     public override string Get_BranchKey(ReadOnlySpan<char> keyName) => keyName switch
     {
-        "farewellType" => farewellType.Key,
+        "farewellType" => this.farewellType.Key,
         _ => ""
     };
 
@@ -40,14 +40,14 @@ public partial class WelcomeMessage : LissicTemplate
     {
         switch (name)
         {
-            case "itemsForLoop": return itemsForLoop;
+            case "itemsForLoop": return this.itemsForLoop;
             default: return null;
         }
     }
 
     public override LissicTemplate? Get_Part(ReadOnlySpan<char> name) => name switch
     {
-        "thingPart" => thingPart.Template,
+        "thingPart" => this.thingPart.Template,
         _ => null
     };
 
@@ -57,32 +57,44 @@ public partial class WelcomeMessage : LissicTemplate
         {
             case "Name":
             {
-                if (Name.IsEmpty) return string.Empty;
+                if (this.Name.IsEmpty) return string.Empty;
                 using PooledByteWriter buffer = new();
-                global::Tests.Formatters.PadFormatter.Format(Name, buffer, _args_Name);
+                global::Tests.Formatters.PadFormatter.Format(this.Name, buffer, _args_Name);
                 return buffer.GetString();
             }
             case "City":
             {
-                if (City.IsEmpty) return string.Empty;
+                if (this.City.IsEmpty) return string.Empty;
                 using PooledByteWriter buffer = new();
-                global::Tests.Formatters.LowerFormatter.Format(City, buffer, _args_City);
+                global::Tests.Formatters.LowerFormatter.Format(this.City, buffer, _args_City);
                 return buffer.GetString();
             }
-            case "testVal": return testVal.ToString();
-            case "testVal2": return testVal2.ToString();
+            case "testVal": return this.testVal.ToString();
+            case "testVal2": return this.testVal2.ToString();
             default: return null;
         }
+    }
+
+    public override bool Get_VariableUtf8(ReadOnlySpan<char> name, out ReadOnlySpan<byte> utf8)
+    {
+        switch (name)
+        {
+            case "testVal": if (this.testVal.Kind == global::Lissic.VariableValueType.Utf8Text) { utf8 = this.testVal.AsUtf8Text(); return true; } break;
+            case "testVal2": if (this.testVal2.Kind == global::Lissic.VariableValueType.Utf8Text) { utf8 = this.testVal2.AsUtf8Text(); return true; } break;
+            default: break;
+        }
+        utf8 = default;
+        return false;
     }
 
     public override int Stream_Variable(ReadOnlySpan<char> variableName, IBufferWriter<byte> writer)
     {
         switch (variableName)
         {
-            case "Name": if (Name.IsEmpty) return -1; return global::Tests.Formatters.PadFormatter.Format(Name, writer, _args_Name);
-            case "City": if (City.IsEmpty) return -1; return global::Tests.Formatters.LowerFormatter.Format(City, writer, _args_City);
-            case "testVal": if (testVal.IsEmpty) return -1; return testVal.WriteTo(writer);
-            case "testVal2": if (testVal2.IsEmpty) return -1; return testVal2.WriteTo(writer);
+            case "Name": if (this.Name.IsEmpty) return -1; return global::Tests.Formatters.PadFormatter.Format(this.Name, writer, _args_Name);
+            case "City": if (this.City.IsEmpty) return -1; return global::Tests.Formatters.LowerFormatter.Format(this.City, writer, _args_City);
+            case "testVal": if (this.testVal.IsEmpty) return -1; return this.testVal.WriteTo(writer);
+            case "testVal2": if (this.testVal2.IsEmpty) return -1; return this.testVal2.WriteTo(writer);
             default: return -1;
         }
     }

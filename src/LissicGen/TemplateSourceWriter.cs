@@ -11,7 +11,7 @@ internal static class TemplateSourceWriter
     public static string Generate(TemplateRecord templateRecord, TemplateNode[] templateNodes, bool ignoreRequiredProperties)
     {
 
-        (string properties, string argFields, string branchKeys, string loops, string parts, string variableStrings, string streamProperties, string propertyComments)
+        (string properties, string argFields, string branchKeys, string loops, string parts, string variableStrings, string streamProperties, string propertyComments, string variableUtf8)
             = ParseNodes(templateNodes, templateRecord, ignoreRequiredProperties);
 
         string visibility = LissicGenUtils.GetVisibility(templateRecord.TargetClass);
@@ -59,6 +59,16 @@ namespace {{templateRecord.Namespace}};
         }
     }
 
+    public override bool Get_VariableUtf8(ReadOnlySpan<char> name, out ReadOnlySpan<byte> utf8)
+    {
+        switch (name)
+        {
+{{variableUtf8}}            default: break;
+        }
+        utf8 = default;
+        return false;
+    }
+
     public override int Stream_Variable(ReadOnlySpan<char> variableName, IBufferWriter<byte> writer)
     {
         switch (variableName)
@@ -93,15 +103,17 @@ namespace {{templateRecord.Namespace}};
         return new string('}', templateRecord.NestedTypes.Length) + "\n";
     }
 
-    internal static (string returnString, string streamVariable, string argField) GetVariableStrings(VariableNode node, TemplateRecord templateRecord)
+    internal static (string returnString, string streamVariable, string argField, string variableUtf8) GetVariableStrings(VariableNode node, TemplateRecord templateRecord)
     {
         int formatterIndex = templateRecord.FormattedProperties.FindIndex(prop => prop.VariableName == node.Name);
 
         if (formatterIndex < 0) // No formatter, write the value directly
         {
-            return ($"            case \"{node.Name}\": return {node.Name}.ToString();",
-                    $"            case \"{node.Name}\": if ({node.Name}.IsEmpty) return -1; return {node.Name}.WriteTo(writer);",
-                    "");
+            return ($"            case \"{node.Name}\": return this.{node.Name}.ToString();",
+                    $"            case \"{node.Name}\": if (this.{node.Name}.IsEmpty) return -1; return this.{node.Name}.WriteTo(writer);",
+                    "",
+                    $"            case \"{node.Name}\": if (this.{node.Name}.Kind == global::Lissic.VariableValueType.Utf8Text) {{ utf8 = this.{node.Name}.AsUtf8Text(); return true; }} break;"
+            );
         }
 
         FormattedVariableRecord formatter = templateRecord.FormattedProperties[formatterIndex];
@@ -118,15 +130,15 @@ namespace {{templateRecord.Namespace}};
         string returnString = $$"""
             case "{{node.Name}}":
             {
-                if ({{node.Name}}.IsEmpty) return string.Empty;
+                if (this.{{node.Name}}.IsEmpty) return string.Empty;
                 using PooledByteWriter buffer = new();
-                global::{{formatterName}}.Format({{node.Name}}, buffer, {{argsRef}});
+                global::{{formatterName}}.Format(this.{{node.Name}}, buffer, {{argsRef}});
                 return buffer.GetString();
             }
 """;
-        string streamVariable = $"            case \"{node.Name}\": if ({node.Name}.IsEmpty) return -1; return global::{formatterName}.Format({node.Name}, writer, {argsRef});";
+        string streamVariable = $"            case \"{node.Name}\": if (this.{node.Name}.IsEmpty) return -1; return global::{formatterName}.Format(this.{node.Name}, writer, {argsRef});";
 
-        return (returnString, streamVariable, argField);
+        return (returnString, streamVariable, argField, "");
     }
 
 
@@ -171,7 +183,7 @@ namespace {{templateRecord.Namespace}};
         return $"{modifiersStr}{keyword} {identifier}{typeParams}{recordParams}{constraints}";
     }
 
-    internal static (string properties, string argFields, string branchKeys, string loops, string parts, string variableStrings, string streamProperties, string propertyComments)
+    internal static (string properties, string argFields, string branchKeys, string loops, string parts, string variableStrings, string streamProperties, string propertyComments, string variableUtf8)
         ParseNodes(TemplateNode[] templateNodes, TemplateRecord templateRecord, bool ignoreRequiredProperties)
     {
         StringBuilder sbProperties = new();
@@ -182,6 +194,7 @@ namespace {{templateRecord.Namespace}};
         StringBuilder sbParts = new();
         StringBuilder sbVariableStrings = new();
         StringBuilder sbStreamProperties = new();
+        StringBuilder sbVariableUtf8 = new();
 
         TemplateNode[] allNodes = [.. EnumerateAllNodes(templateNodes)];
 
@@ -206,31 +219,33 @@ namespace {{templateRecord.Namespace}};
                 case BranchNode:
                     sbProperties.AppendLine($"    public {requiredModifier}BranchValue {name} {{ get; set; }}");
                     sbPropertyComments.Append($"\n/// - BranchValue {name}{requiredNote}<br/>");
-                    sbBranchKeys.AppendLine($"        \"{name}\" => {name}.Key,");
+                    sbBranchKeys.AppendLine($"        \"{name}\" => this.{name}.Key,");
                     break;
                 case LoopNode:
                     sbProperties.AppendLine($"    public {requiredModifier}LoopValue {name} {{ get; set; }}");
                     sbPropertyComments.Append($"\n/// - LoopValue {name}{requiredNote}<br/>");
-                    sbLoops.AppendLine($"            case \"{name}\": return {name};");
+                    sbLoops.AppendLine($"            case \"{name}\": return this.{name};");
                     break;
                 case PartNode:
                     sbProperties.AppendLine($"    public {requiredModifier}PartValue {name} {{ get; set; }}");
                     sbPropertyComments.Append($"\n/// - PartValue {name}{requiredNote}<br/>");
-                    sbParts.AppendLine($"        \"{name}\" => {name}.Template,");
+                    sbParts.AppendLine($"        \"{name}\" => this.{name}.Template,");
                     break;
                 case VariableNode variableNode:
                     sbProperties.AppendLine($"    public {requiredModifier}VariableValue {name} {{ get; set; }}");
                     sbPropertyComments.Append($"\n/// - VariableValue {name}{requiredNote}<br/>");
-                    (string returnString, string streamVariable, string argField) = GetVariableStrings(variableNode, templateRecord);
+                    (string returnString, string streamVariable, string argField, string variableUtf8) = GetVariableStrings(variableNode, templateRecord);
                     if (argField.Length > 0)
                         sbArgFields.AppendLine(argField);
                     sbVariableStrings.AppendLine(returnString);
                     sbStreamProperties.AppendLine(streamVariable);
+                    if (variableUtf8.Length > 0)
+                        sbVariableUtf8.AppendLine(variableUtf8);
                     break;
             }
         }
 
-        return (sbProperties.ToString(), sbArgFields.ToString(), sbBranchKeys.ToString(), sbLoops.ToString(), sbParts.ToString(), sbVariableStrings.ToString(), sbStreamProperties.ToString(), sbPropertyComments.ToString());
+        return (sbProperties.ToString(), sbArgFields.ToString(), sbBranchKeys.ToString(), sbLoops.ToString(), sbParts.ToString(), sbVariableStrings.ToString(), sbStreamProperties.ToString(), sbPropertyComments.ToString(), sbVariableUtf8.ToString());
     }
 
     // Enumerates all template nodes, including nested nodes within branch entries

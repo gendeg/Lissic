@@ -17,6 +17,16 @@ public class TemplateBaseTests
 		Assert.Equal(0, writer.WrittenCount);
 	}
 
+	// A template that doesn't override Get_VariableUtf8 has every value read through Stream_Variable, as before it existed
+	[Fact]
+	public void GetVariableUtf8_NotOverridden_ReturnsFalse()
+	{
+		TestTemplate template = new TestTemplate().SetVariable("name", "ada");
+
+		Assert.False(template.Get_VariableUtf8("name", out ReadOnlySpan<byte> utf8));
+		Assert.True(utf8.IsEmpty);
+	}
+
 	private sealed class TestTemplate : LissicTemplate
 	{
 		private readonly Dictionary<string, string> branchKeys = [];

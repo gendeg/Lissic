@@ -179,7 +179,7 @@ public partial class WelcomeMessage { }
         Assert.Contains("public required PartValue sidebar { get; set; }", source);
         Assert.Contains("public VariableValue extra { get; set; }", source);
         Assert.Contains("public required LoopValue fallback { get; set; }", source);
-        Assert.Contains("case \"name\": if (name.IsEmpty) return -1; return name.WriteTo(writer);", source);
+        Assert.Contains("case \"name\": if (this.name.IsEmpty) return -1; return this.name.WriteTo(writer);", source);
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public partial class WelcomeMessage { }
 """, "Lissic.WelcomeMessage.g.cs");
 
         Assert.Equal(1, CountOccurrences(source, "VariableValue Name { get; set; }"));
-        Assert.Equal(1, CountOccurrences(source, "case \"Name\": if (Name.IsEmpty) return -1; return Name.WriteTo(writer);"));
+        Assert.Equal(1, CountOccurrences(source, "case \"Name\": if (this.Name.IsEmpty) return -1; return this.Name.WriteTo(writer);"));
     }
 
     [Fact]
@@ -640,6 +640,98 @@ public class F : IVariableFormatter
 
 [FormattedVariable<F>("@class", ["x"])]
 [TemplateText("{{ @class }}")]
+public partial class WelcomeMessage { }
+"""));
+    }
+
+
+    /* Tags named like generated identifiers */
+
+    // The generated methods have parameters named keyName, name, variableName, writer and utf8, so the generated code must read
+    // every property through "this.", or a tag with one of those names refers to the parameter instead
+    [Theory]
+    [InlineData("{{ keyName }} {{ name }} {{ variableName }} {{ writer }} {{ utf8 }}")]
+    [InlineData("{{ part.keyName }} {{ part.name }} {{ part.variableName }} {{ part.writer }} {{ part.utf8 }}")]
+    [InlineData("{{ loop.keyName }} {{ loop.name }} {{ loop.variableName }} {{ loop.writer }} {{ loop.utf8 }}")]
+    [InlineData("{{ branch.keyName [a => 'A'] }} {{ branch.name [a => 'A'] }} {{ branch.variableName [a => 'A'] }} {{ branch.writer [a => 'A'] }} {{ branch.utf8 [a => 'A'] }}")]
+    public void TagsNamedLikeGeneratedParameters_Compile(string template)
+    {
+        Assert.Empty(RunTemplate(template).Diagnostics);
+        Assert.Empty(SnapshotRunner.GetCompilationErrors($$$"""
+{{{TemplateHeader}}}
+[TemplateText(@"{{{Escape(template)}}}")]
+public partial class WelcomeMessage { }
+"""));
+    }
+
+    // Get_VariableString also declares a local named buffer for formatted variables
+    [Fact]
+    public void FormattedVariablesNamedLikeGeneratedIdentifiers_Compile()
+    {
+        Assert.Empty(SnapshotRunner.GetCompilationErrors($$$"""
+{{{TemplateHeader}}}
+public class F : IVariableFormatter
+{
+    public static int Format(in VariableValue value, IBufferWriter<byte> output, ReadOnlySpan<string> args) => 0;
+}
+
+[FormattedVariable<F>("name", ["x"])]
+[FormattedVariable<F>("writer")]
+[FormattedVariable<F>("variableName")]
+[FormattedVariable<F>("utf8")]
+[FormattedVariable<F>("buffer")]
+[FormattedVariable<F>("PooledByteWriter")]
+[TemplateText("{{ name }} {{ writer }} {{ variableName }} {{ utf8 }} {{ buffer }} {{ PooledByteWriter }}")]
+public partial class WelcomeMessage { }
+"""));
+    }
+
+    // Inside the generated class a property hides a type with the same name wherever an expression names that type
+    [Fact]
+    public void VariablesNamedLikeLissicTypes_Compile()
+    {
+        Assert.Empty(SnapshotRunner.GetCompilationErrors($$$"""
+{{{TemplateHeader}}}
+[TemplateText("{{ VariableValueType }} {{ VariableValue }} {{ LoopValue }} {{ LissicTemplate }} {{ PooledByteWriter }}")]
+public partial class WelcomeMessage { }
+"""));
+    }
+
+
+    /* Get_VariableUtf8 */
+
+    // Unformatted text is read in place; a formatted value must go through its formatter, so it has no case
+    [Fact]
+    public void GetVariableUtf8_HasACaseForEachUnformattedVariable()
+    {
+        string source = SnapshotRunner.GetSource($$$"""
+{{{TemplateHeader}}}
+public class F : IVariableFormatter
+{
+    public static int Format(in VariableValue value, IBufferWriter<byte> output, ReadOnlySpan<string> args) => 0;
+}
+
+[FormattedVariable<F>("formatted")]
+[TemplateText(@"{{ plain }} {{ filtered | known }} {{ formatted | known }} {{ branch.b [a => inBranch, _ => 'x'] }} {{ plain }}")]
+public partial class WelcomeMessage { }
+""", "Lissic.WelcomeMessage.g.cs");
+
+        string method = source[source.IndexOf("Get_VariableUtf8", StringComparison.Ordinal)..source.IndexOf("Stream_Variable", StringComparison.Ordinal)];
+        Assert.Equal(1, CountOccurrences(method, "utf8 = this.plain.AsUtf8Text(); return true;"));
+        Assert.Equal(1, CountOccurrences(method, "utf8 = this.filtered.AsUtf8Text(); return true;"));
+        Assert.Equal(1, CountOccurrences(method, "utf8 = this.inBranch.AsUtf8Text(); return true;"));
+        Assert.DoesNotContain("formatted", method);
+    }
+
+    // With no variables the switch has only its default case
+    [Theory]
+    [InlineData("Hello")]
+    [InlineData("{{ part.p }} {{ loop.l }} {{ branch.b [a => 'A'] }}")]
+    public void TemplateWithoutVariables_Compiles(string template)
+    {
+        Assert.Empty(SnapshotRunner.GetCompilationErrors($$$"""
+{{{TemplateHeader}}}
+[TemplateText(@"{{{Escape(template)}}}")]
 public partial class WelcomeMessage { }
 """));
     }

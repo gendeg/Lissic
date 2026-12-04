@@ -14,6 +14,7 @@ public class LissicProcessorTests
 	{
 		FilterRegistry.Register<UpperTestFilter>("lp_upper");
 		FilterRegistry.Register<AppendTestFilter>("lp_append");
+		FilterRegistry.Register<PrependTestFilter>("lp_prepend");
 		FilterRegistry.Register<DefaultTestFilter>("lp_default");
 		FilterRegistry.Register<FailingTestFilter>("lp_fail");
 	}
@@ -176,12 +177,75 @@ public class LissicProcessorTests
 		Assert.Equal("[][]", rig.Processor.RenderToString(new TestTemplate(0)));
 	}
 
-	[Fact]
-	public async Task RenderToString_ZeroLengthTextValue_StillRunsFilters()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task RenderToString_ZeroLengthTextValue_StillRunsFilters(bool streamed)
 	{
 		using TestRig rig = await CreateRig("{{ name | lp_default(\"n/a\") }}");
 
-		Assert.Equal("n/a", rig.Processor.RenderToString(new TestTemplate(0).SetVariable("name", "")));
+		Assert.Equal("n/a", rig.Processor.RenderToString(CreateTemplateWithName("", streamed)));
+	}
+
+	// Each filter must write to a different buffer than the one it reads, whether the first input is the template's
+	// own text (read in place) or a value that was streamed to a scratch buffer
+	[Theory]
+	[InlineData(1, false)]
+	[InlineData(2, false)]
+	[InlineData(3, false)]
+	[InlineData(4, false)]
+	[InlineData(1, true)]
+	[InlineData(2, true)]
+	[InlineData(3, true)]
+	[InlineData(4, true)]
+	public async Task RenderToString_FilterNeverWritesToTheBufferItReads(int count, bool streamed)
+	{
+		string chain = string.Join(" | ", Enumerable.Range(1, count).Select(i => $"lp_prepend({i})"));
+		using TestRig rig = await CreateRig($"{{{{ name | {chain} }}}}");
+
+		string result = rig.Processor.RenderToString(CreateTemplateWithName("ada", streamed));
+
+		Assert.Equal(string.Concat(Enumerable.Range(1, count).Reverse()) + "ada", result);
+	}
+
+	[Fact]
+	public async Task RenderToString_FilteredTextIsReadInPlace()
+	{
+		using TestRig rig = await CreateRig("{{ name | lp_upper }}|{{ name | lp_upper | lp_append(\"!\") }}|{{ number | lp_append(\"!\") }}");
+		TestTemplate template = new TestTemplate(0).SetVariable("name", "ada").SetStreamedVariable("number", "42");
+
+		Assert.Equal("ADA|ADA!|42!", rig.Processor.RenderToString(template));
+		Assert.Equal(1, template.StreamVariableCalls);   // only for number
+	}
+
+	[Fact]
+	public async Task RenderToString_GeneratedTemplate_ReadsTextInPlaceAndFormatsTheRest()
+	{
+		FilteredValuesTemplate template = new() { text = "bob", number = 42, formatted = "ada" };
+		using TestRig rig = await CreateRigFor(template,
+			"{{ text | lp_upper }}|{{ number | lp_append(\"!\") }}|{{ formatted | lp_upper }}|{{ optional? | lp_default(\"none\") }}");
+
+		Assert.Equal("BOB|42!|[ADA]|", rig.Processor.RenderToString(template));
+
+		Assert.True(template.Get_VariableUtf8("text", out ReadOnlySpan<byte> text));
+		Assert.Equal("bob"u8, text);
+		Assert.False(template.Get_VariableUtf8("number", out _));
+		Assert.False(template.Get_VariableUtf8("formatted", out _));
+		Assert.False(template.Get_VariableUtf8("optional", out _));
+		Assert.False(template.Get_VariableUtf8("unknown", out _));
+	}
+
+	// Before the generated code read properties through "this.", Get_VariableString("name") returned "name"
+	[Fact]
+	public async Task RenderToString_GeneratedTemplate_TagsNamedLikeParametersReadTheirProperties()
+	{
+		ParameterNamedTagsTemplate template = new() { name = "Ada", utf8 = "bob", writer = 7, variableName = "cy" };
+		using TestRig rig = await CreateRigFor(template,
+			"{{ name }}|{{ name | lp_upper }}|{{ utf8 | lp_upper }}|{{ writer | lp_append(\"!\") }}|{{ variableName }}");
+
+		Assert.Equal("Ada|ADA|BOB|7!|cy", rig.Processor.RenderToString(template));
+		Assert.Equal("Ada", template.Get_VariableString("name"));
+		Assert.Equal("7", template.Get_VariableString("writer"));
 	}
 
 	[Fact]
@@ -214,16 +278,18 @@ public class LissicProcessorTests
 		Assert.Contains("bad filter argument", exception.Message);
 	}
 
-	[Fact]
-	public async Task RenderToString_LargeFiltersAreRendered()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public async Task RenderToString_LargeFiltersAreRendered(bool streamed)
 	{
-		using TestRig rig = await CreateRig("{{ name | lp_append(1) | lp_append(2) | lp_append(3) }}");
+		using TestRig rig = await CreateRig("{{ name | lp_prepend(0) | lp_append(1) | lp_append(2) | lp_append(3) }}");
 		string value = new('x', 300_000);
-		TestTemplate template = new TestTemplate(0).SetVariable("name", value);
+		TestTemplate template = CreateTemplateWithName(value, streamed);
 
 		// Twice: the first render grows the pooled buffers past the retention cap, the second runs on fresh ones.
 		for (int i = 0; i < 2; i++)
-			Assert.Equal(value + "123", rig.Processor.RenderToString(template, 300_100));
+			Assert.Equal("0" + value + "123", rig.Processor.RenderToString(template, 300_100));
 	}
 
 	[Fact]
@@ -234,7 +300,7 @@ public class LissicProcessorTests
 		}, async () =>
 		{
 			using TestRig rig = await CreateRig(
-				"{{ name }}|{{ name | lp_upper }}|{{ name | lp_append(\"-\") | lp_upper | lp_append(\"!\") }}|{{part.p}}|{{loop.items}}|{{branch.color[red=>name | lp_upper]}}|{{branch.shape[round => \"O\", _ => \"D\"]}}",
+				"{{ name }}|{{ name | lp_upper }}|{{ name | lp_append(\"-\") | lp_upper | lp_append(\"!\") }}|{{ text | lp_upper }}|{{ text | lp_append(\"-\") | lp_upper | lp_append(\"!\") }}|{{part.p}}|{{loop.items}}|{{branch.color[red=>name | lp_upper]}}|{{branch.shape[round => \"O\", _ => \"D\"]}}",
 				"[{{ name }}]");
 			AllocationFreeTemplate template = new(0)
 			{
@@ -248,7 +314,7 @@ public class LissicProcessorTests
 				writer.ResetWrittenCount();
 				rig.Processor.RenderToBuffer(template, writer);
 			}
-			Assert.Equal("ada|ADA|ADA-!|[ada]|[ada][ada]|ADA|D", Encoding.UTF8.GetString(writer.WrittenSpan));
+			Assert.Equal("ada|ADA|ADA-!|BOB|BOB-!|[ada]|[ada][ada]|ADA|D", Encoding.UTF8.GetString(writer.WrittenSpan));
 
 			long before = GC.GetAllocatedBytesForCurrentThread();
 			for (int i = 0; i < 1000; i++)
@@ -1213,6 +1279,17 @@ public class LissicProcessorTests
 		return root;
 	}
 
+	private static TestTemplate CreateTemplateWithName(string value, bool streamed) =>
+		streamed ? new TestTemplate(0).SetStreamedVariable("name", value) : new TestTemplate(0).SetVariable("name", value);
+
+	// A generated template's index is assigned by the generator, so its text goes at that index
+	private static Task<TestRig> CreateRigFor(LissicTemplate template, string text)
+	{
+		string[] templates = Enumerable.Repeat(string.Empty, template.Template_Index + 1).ToArray();
+		templates[template.Template_Index] = text;
+		return CreateRig(templates);
+	}
+
 	private static async Task<TestRig> CreateRig(params string[] templates)
 	{
 		TemplateEntry[] entries = templates
@@ -1252,6 +1329,20 @@ public class LissicProcessorTests
 		}
 	}
 
+	// Writes the prefix before reading any input, so it corrupts its output if its input and output share a buffer
+	private sealed class PrependTestFilter(byte[] prefix) : IFilterFactory
+	{
+		public static ITemplateFilter Create(ReadOnlySpan<string> args) =>
+			new PrependTestFilter(Encoding.UTF8.GetBytes(args.Length > 0 ? args[0] : ""));
+
+		public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output)
+		{
+			output.Write(prefix);
+			output.Write(input);
+			return prefix.Length + input.Length;
+		}
+	}
+
 	private sealed class DefaultTestFilter(byte[] fallback) : IFilterFactory
 	{
 		public static ITemplateFilter Create(ReadOnlySpan<string> args) =>
@@ -1271,21 +1362,35 @@ public class LissicProcessorTests
 		public int Apply(ReadOnlySpan<byte> input, IBufferWriter<byte> output) { return 0; }
 	}
 
+	// "name" is only streamed, like a number; "text" is read in place, like a string
 	private sealed class AllocationFreeTemplate(int index) : LissicTemplate
 	{
 		private static readonly byte[] NameBytes = "ada"u8.ToArray();
+		private static readonly byte[] TextBytes = "bob"u8.ToArray();
 
 		public override int Template_Index => index;
 		public LissicTemplate? Part { get; init; }
 		public LoopValue? Items { get; init; }
 
+		public override bool Get_VariableUtf8(ReadOnlySpan<char> name, out ReadOnlySpan<byte> utf8)
+		{
+			utf8 = name is "text" ? TextBytes : default;
+			return name is "text";
+		}
+
 		public override int Stream_Variable(ReadOnlySpan<char> name, IBufferWriter<byte> writer)
 		{
-			if (name is not "name")
+			byte[]? value = name switch
+			{
+				"name" => NameBytes,
+				"text" => TextBytes,
+				_ => null
+			};
+			if (value is null)
 				return -1;
 
-			writer.Write(NameBytes);
-			return NameBytes.Length;
+			writer.Write(value);
+			return value.Length;
 		}
 
 		public override LissicTemplate? Get_Part(ReadOnlySpan<char> name) => name is "p" ? Part : null;
@@ -1313,16 +1418,29 @@ public class LissicProcessorTests
 
 	private sealed class TestTemplate(int index) : LissicTemplate
 	{
-		private readonly Dictionary<string, string> properties = [];
+		private readonly Dictionary<string, byte[]> properties = [];
+		private readonly HashSet<string> streamedOnly = [];
 		private readonly Dictionary<string, string?> branchKeys = [];
 		private readonly Dictionary<string, LissicTemplate> parts = [];
 		private readonly Dictionary<string, LoopValue> loops = [];
 
 		public override int Template_Index => index;
 
+		public int StreamVariableCalls { get; private set; }
+
+		// Text that filters read in place, like a generated template's string values
 		public TestTemplate SetVariable(string name, string value)
 		{
-			properties[name] = value;
+			properties[name] = Encoding.UTF8.GetBytes(value);
+			streamedOnly.Remove(name);
+			return this;
+		}
+
+		// A value that is only written by Stream_Variable, like a generated template's numbers and formatted values
+		public TestTemplate SetStreamedVariable(string name, string value)
+		{
+			properties[name] = Encoding.UTF8.GetBytes(value);
+			streamedOnly.Add(name);
 			return this;
 		}
 
@@ -1359,18 +1477,53 @@ public class LissicProcessorTests
 			return null;
 		}
 
+		public override bool Get_VariableUtf8(ReadOnlySpan<char> name, out ReadOnlySpan<byte> utf8)
+		{
+			string key = name.ToString();
+			if (!streamedOnly.Contains(key) && properties.TryGetValue(key, out byte[]? value))
+			{
+				utf8 = value;
+				return true;
+			}
+
+			utf8 = default;
+			return false;
+		}
+
 		public override int Stream_Variable(ReadOnlySpan<char> name, IBufferWriter<byte> writer)
 		{
-			if (!properties.TryGetValue(name.ToString(), out string? value))
+			StreamVariableCalls++;
+			if (!properties.TryGetValue(name.ToString(), out byte[]? value))
 				return -1;
 
-			writer.Write(Encoding.UTF8.GetBytes(value));
-			return Encoding.UTF8.GetBytes(value).Length;
+			writer.Write(value);
+			return value.Length;
 		}
 
 		public override string? Get_VariableString(ReadOnlySpan<char> name) => throw new NotImplementedException();
 	}
 }
+
+// Writes text in brackets, so a test can tell whether a value went through its formatter
+public sealed class BracketFormatter : IVariableFormatter
+{
+	public static int Format(in VariableValue value, IBufferWriter<byte> output, ReadOnlySpan<string> args)
+	{
+		ReadOnlySpan<byte> text = value.AsUtf8Text();
+		output.Write("["u8);
+		output.Write(text);
+		output.Write("]"u8);
+		return text.Length + 2;
+	}
+}
+
+[FormattedVariable<BracketFormatter>("formatted")]
+[TemplateText("{{ text }} {{ number }} {{ formatted }} {{ optional? }}")]
+public partial class FilteredValuesTemplate { }
+
+// Tags with the names of the generated methods' parameters
+[TemplateText("{{ name }} {{ utf8 }} {{ writer }} {{ variableName }}")]
+public partial class ParameterNamedTagsTemplate { }
 
 [FormattedVariable<DateFormatter>("Date", ["MM-dd-yy g"])]
 [TemplateText("{{ Date }}")]
