@@ -6,7 +6,7 @@ namespace Lissic.Tools;
 public class PooledByteWriter : IDisposable, IBufferWriter<byte>
 {
     private byte[] buffer;
-    public int Length;
+    public int Length { get; private set; }
     public int Capacity => buffer.Length;
     public ReadOnlySpan<byte> WrittenSpan => buffer.AsSpan(0, Length);
 
@@ -18,8 +18,12 @@ public class PooledByteWriter : IDisposable, IBufferWriter<byte>
 
     public void Advance(int count)
     {
-        if (Length + count > buffer.Length)
-            Grow(Length + count);
+        if ((uint)count > (uint)(buffer.Length - Length))
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            throw new InvalidOperationException($"Cannot advance {count} bytes; only {buffer.Length - Length} bytes are available.");
+        }
         Length += count;
     }
 
@@ -45,6 +49,10 @@ public class PooledByteWriter : IDisposable, IBufferWriter<byte>
 
     private void Grow(int minCapacity)
     {
+        // This check is here because any attempts to write after disposal will need to grow, since Dispose()
+        //     sets the buffer to empty, and having it here avoids making this check on every write
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
         int newSize = Math.Max(buffer.Length * 2, minCapacity);
         byte[] newBuffer = ArrayPool<byte>.Shared.Rent(newSize);
         Array.Copy(buffer, 0, newBuffer, 0, Length);
@@ -76,8 +84,18 @@ public class PooledByteWriter : IDisposable, IBufferWriter<byte>
         writer.Write(buffer.AsSpan(0, Length));
     }
 
+
+    private bool _disposed;
+
     public void Dispose()
     {
-        ArrayPool<byte>.Shared.Return(buffer);
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        byte[] rented = buffer;
+        buffer = [];
+        Length = 0;
+        ArrayPool<byte>.Shared.Return(rented);
     }
 }

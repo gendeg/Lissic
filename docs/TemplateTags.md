@@ -194,8 +194,6 @@ The following names are used internally to Lissic.  Attempting to create a tag w
 - Get_VariableString
 - Get_VariableUtf8
 - Get_Loop
-- Has_Value
-- Inherited_Values
 - Stream_Variable
 - Template_Index
 - Any name that starts with "\_args\_"

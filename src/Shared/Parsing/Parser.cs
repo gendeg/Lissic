@@ -499,7 +499,12 @@ ref struct Tag
 }
 
 
-internal class TemplateParsingException : Exception
+#if IN_SOURCE_GENERATOR
+    internal
+#else
+    public
+#endif
+class TemplateParsingException : Exception
 {
     public TemplateParsingException() : base() { }
     public TemplateParsingException(string message) : base(message) { }

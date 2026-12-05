@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Lissic;
 
-public readonly partial struct VariableValue : ITemplateValue
+public readonly partial struct VariableValue
 {
     public VariableValue(bool value)
     {
@@ -367,7 +367,7 @@ public readonly partial struct VariableValue : ITemplateValue
         return 0;
     }
 
-    public KindMismatchException CreateKindMismatch(VariableValueType requested)
+    private KindMismatchException CreateKindMismatch(VariableValueType requested)
         => new($"Cannot read a {type} property value as {requested}.");
 }
 

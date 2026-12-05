@@ -5,7 +5,7 @@ using System.Text;
 namespace Lissic;
 
 
-public static class LissicConfig
+internal static class LissicConfig
 {
     public static readonly UnknownBranchKeyDebugMode UnknownBranchKeyDebugMode;
     public static readonly UnknownTagDebugMode UnknownTagDebugMode;
@@ -155,7 +155,7 @@ public enum UnknownTagDebugMode : byte
 }
 
 
-public static class UnknownTagDebug
+internal static class UnknownTagDebug
 {
     public static void Handle(IBufferWriter<byte> output, string message)
     {

@@ -248,6 +248,76 @@ public class PooledByteWriterTests
     }
 
     [Fact]
+    public void Dispose_CalledTwice_ReturnsBufferToPoolOnce()
+    {
+        // An unusual size keeps other tests' arrays out of this pool bucket.  If the second Dispose() returned the
+        // array again, the pool would hold it twice and hand the same array to both of the next two renters.
+        const int size = 1 << 22;
+        PooledByteWriter writer = new(size);
+        writer.Dispose();
+        writer.Dispose();
+
+        byte[] first = ArrayPool<byte>.Shared.Rent(size);
+        byte[] second = ArrayPool<byte>.Shared.Rent(size);
+        try
+        {
+            Assert.NotSame(first, second);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(first);
+            if (!ReferenceEquals(first, second))
+                ArrayPool<byte>.Shared.Return(second);
+        }
+    }
+
+    [Fact]
+    public void Dispose_ZeroCapacity_DoesNotThrow()
+    {
+        PooledByteWriter writer = new(0);
+
+        writer.Dispose();
+        writer.Dispose();
+    }
+
+    public static TheoryData<string> WriteOperations => ["GetSpan()", "GetSpan(16)", "GetMemory()", "GetMemory(16)", "Advance(1)", "Write"];
+
+    [Theory]
+    [MemberData(nameof(WriteOperations))]
+    public void WriteOperation_AfterDispose_ThrowsObjectDisposedException(string operation)
+    {
+        PooledByteWriter writer = new();
+        writer.Write("data"u8);
+        writer.Dispose();
+
+        Action write = operation switch
+        {
+            "GetSpan()" => () => writer.GetSpan(),
+            "GetSpan(16)" => () => writer.GetSpan(16),
+            "GetMemory()" => () => writer.GetMemory(),
+            "GetMemory(16)" => () => writer.GetMemory(16),
+            "Advance(1)" => () => writer.Advance(1),
+            "Write" => () => writer.Write("x"u8),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+        };
+
+        Assert.Throws<ObjectDisposedException>(write);
+    }
+
+    [Fact]
+    public void ReadOperations_AfterDispose_ReturnNothingWritten()
+    {
+        PooledByteWriter writer = new();
+        writer.Write("data"u8);
+        writer.Dispose();
+
+        Assert.Equal(0, writer.Length);
+        Assert.Equal(0, writer.WrittenSpan.Length);
+        Assert.Empty(writer.ToArray());
+        Assert.Equal(string.Empty, writer.GetString());
+    }
+
+    [Fact]
     public void GetString_DecodesWrittenUtf8()
     {
         using PooledByteWriter writer = new();

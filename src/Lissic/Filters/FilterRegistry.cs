@@ -23,7 +23,7 @@ public static class FilterRegistry
         factories[name] = static args => T.Create(args);
     }
 
-    public static bool TryCreate(string name, string[] args, [NotNullWhen(true)] out ITemplateFilter? filter)
+    internal static bool TryCreate(string name, string[] args, [NotNullWhen(true)] out ITemplateFilter? filter)
     {
         if (factories.TryGetValue(name, out Func<string[], ITemplateFilter>? createFilter))
         {

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Lissic.Tools;
 
-public static class HtmlSafeSearch
+internal static class HtmlSafeSearch
 {
     public static readonly SearchValues<byte> Attribute = 
         SearchValues.Create([0x26, 0x3C, 0x3E, 0x22, 0x27, 0x2F, 0x60]);

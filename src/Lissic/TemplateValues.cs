@@ -3,10 +3,7 @@ using System.Runtime.InteropServices;
 namespace Lissic;
 
 
-public interface ITemplateValue {}
-
-
-public readonly struct BranchValue(string key) : ITemplateValue
+public readonly struct BranchValue(string key)
 {
     public string Key => key;
 
@@ -14,7 +11,7 @@ public readonly struct BranchValue(string key) : ITemplateValue
 }
 
 
-public readonly struct LoopValue(List<LissicTemplate> children) : ITemplateValue
+public readonly struct LoopValue(List<LissicTemplate> children)
 {
     public List<LissicTemplate> Children => children;
     public int Count => children?.Count ?? 0;
@@ -24,7 +21,7 @@ public readonly struct LoopValue(List<LissicTemplate> children) : ITemplateValue
 }
 
 
-public readonly struct PartValue(LissicTemplate? template) : ITemplateValue
+public readonly struct PartValue(LissicTemplate? template)
 {
     public LissicTemplate? Template => template;
 
@@ -32,7 +29,7 @@ public readonly struct PartValue(LissicTemplate? template) : ITemplateValue
 }
 
 
-public readonly partial struct VariableValue : ITemplateValue
+public readonly partial struct VariableValue
 {
     private readonly ReadOnlyMemory<byte> rawTextValue;
     private readonly UnmanagedStore rawUnmanagedValue;
