@@ -354,7 +354,14 @@ public readonly partial struct VariableValue : ITemplateValue
                 return bytesWritten;
 
             case VariableValueType.Utf8Text:
-                writer.Write(rawTextValue.Span);
+                Span<byte> outSpan = writer.GetSpan();
+                if (rawTextValue.Span.Length <= outSpan.Length)
+                {
+                    rawTextValue.Span.CopyTo(outSpan);
+                    writer.Advance(rawTextValue.Span.Length);
+                }
+                else
+                    writer.Write(rawTextValue.Span);
                 return rawTextValue.Length;
         }
         return 0;

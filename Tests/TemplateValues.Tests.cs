@@ -307,6 +307,28 @@ public class VariableValueTests
         Assert.Equal(expected.Length, bytesWritten);
     }
 
+    // Text is copied straight into the writer's free space when it fits, and otherwise written by the BCL's Write, which
+    // splits it across spans.  Either way it asks only for the free space, never for a span as large as the text
+    [Theory]
+    [InlineData(1, 10_000)]
+    [InlineData(7, 10_000)]
+    [InlineData(4096, 10_000)]
+    [InlineData(4096, 100)]
+    [InlineData(4096, 0)]
+    public void Utf8Text_WriteTo_TextLargerOrSmallerThanTheWritersFreeSpace_IsWrittenInFull(int chunkSize, int length)
+    {
+        const string phrase = "héllo 世界 ";
+        string text = string.Concat(Enumerable.Repeat(phrase, length / phrase.Length + 1))[..length];
+        VariableValue value = text;
+        ChunkedBufferWriter writer = new(chunkSize);
+
+        int bytesWritten = value.WriteTo(writer);
+
+        Assert.Equal(text, writer.Text);
+        Assert.Equal(Encoding.UTF8.GetByteCount(text), bytesWritten);
+        Assert.Equal(0, writer.LargestSizeHint);
+    }
+
     [Fact]
     public void Int128AndUInt128_WriteTo_FormatsBoundaryValues()
     {

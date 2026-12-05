@@ -136,6 +136,31 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
         }
     }
 
+    private static void ProcessHtml(HtmlNode htmlNode, IBufferWriter<byte> writer, ref RenderState state)
+    {
+        byte[] html = htmlNode.Html;
+
+        /* This is faster when IBufferWriter is not Lissic's PooledByteWriter.  This seems to be because BuffersExtensions.Write is shared by
+           every caller in the process, and Lissic calls it with both PooledByteWriter and the caller's writer, so the runtime can't optimize
+           it for either.  This call site only ever sees the caller's writer.
+
+           Calling GetSpan() without parameters returns the amount of space left in the current buffer.  The default for larger writes
+           is the Write() method because some implementations that have fixed buffer sizes may throw if a GetSpan(size) is too large.
+        */
+        Span<byte> outSpan = writer.GetSpan();
+        if (html.Length <= outSpan.Length)
+        {
+            html.CopyTo(outSpan);
+            writer.Advance(html.Length);
+        }
+
+        // fallback for large writes
+        else
+            writer.Write(html);
+
+        state.BytesWritten += (uint)html.Length;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ProcessNode(TemplateNode node, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
@@ -145,8 +170,7 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
                 ProcessBranch((BranchNode)node, template, writer, ref state);
                 break;
             case NodeType.Html:
-                writer.Write(((HtmlNode)node).Html);
-                state.BytesWritten += (uint)((HtmlNode)node).Html.Length;
+                ProcessHtml((HtmlNode)node, writer, ref state);
                 break;
             case NodeType.Part:
                 ProcessPart((PartNode)node, template, writer, ref state);
@@ -166,16 +190,10 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
     private void ProcessPart(PartNode partNode, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
         LissicTemplate? part = template.Get_Part(partNode.Name);
-        if (part != null)
-        {
+        if (part is not null)
             RenderToBuffer(part, writer, ref state);
-        }
-
-        else
-        {
-            if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
-                ReportMissingPart(writer, partNode.Name);
-        }
+        else if (LissicConfig.UnknownTagDebugMode != UnknownTagDebugMode.Skip)
+            ReportMissingPart(writer, partNode.Name);
     }
 
     private static void ProcessVariable(VariableNode variableNode, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)

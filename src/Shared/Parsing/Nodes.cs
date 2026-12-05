@@ -1,7 +1,4 @@
-using System.Buffers;
-
 namespace Lissic.Parsing;
-
 
 
 internal abstract class TemplateNode(NodeType type)
@@ -55,11 +52,6 @@ internal sealed class FilteredVariableNode(VariableNode variable, ITemplateFilte
 internal sealed class HtmlNode(byte[] html) : TemplateNode(NodeType.Html)
 {
     public byte[] Html => html;
-
-    public void WriteTo(IBufferWriter<byte> writer)
-    {
-        writer.Write(html);
-    }
 }
 
 

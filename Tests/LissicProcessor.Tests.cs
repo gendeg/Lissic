@@ -31,6 +31,29 @@ public class LissicProcessorTests
 		Assert.Equal("Hello, 世界!", Encoding.UTF8.GetString(writer.WrittenSpan));
 	}
 
+	// HTML and text values are copied straight into the writer's free space when they fit, and otherwise written by the
+	// BCL's Write, which splits them across spans.  Either way Lissic asks only for the free space, never for a span as
+	// large as the output, so writers that work in fixed-size blocks (like ASP.NET's response writer) aren't forced to
+	// hand out an oversized buffer
+	[Theory]
+	[InlineData(1)]
+	[InlineData(5)]
+	[InlineData(4096)]
+	[InlineData(100_000)]
+	public async Task RenderToBuffer_OutputLargerThanTheWritersFreeSpace_IsWrittenInFull(int chunkSize)
+	{
+		string html = string.Concat(Enumerable.Repeat("<p>Hello, 世界!</p>", 400));     // about 8 KB
+		string text = string.Concat(Enumerable.Repeat("héllo 世界 ", 600));             // about 8 KB
+		TextValueTemplate template = new() { text = text };
+		using TestRig rig = await CreateRigFor(template, $"{html}{{{{ text }}}}|{{{{ text }}}}{html}");
+		ChunkedBufferWriter writer = new(chunkSize);
+
+		rig.Processor.RenderToBuffer(template, writer);
+
+		Assert.Equal($"{html}{text}|{text}{html}", writer.Text);
+		Assert.Equal(0, writer.LargestSizeHint);
+	}
+
 	[Fact]
 	public async Task RenderToString_RendersTemplate()
 	{
@@ -1520,6 +1543,9 @@ public sealed class BracketFormatter : IVariableFormatter
 [FormattedVariable<BracketFormatter>("formatted")]
 [TemplateText("{{ text }} {{ number }} {{ formatted }} {{ optional? }}")]
 public partial class FilteredValuesTemplate { }
+
+[TemplateText("{{ text }}")]
+public partial class TextValueTemplate { }
 
 // Tags with the names of the generated methods' parameters
 [TemplateText("{{ name }} {{ utf8 }} {{ writer }} {{ variableName }}")]
