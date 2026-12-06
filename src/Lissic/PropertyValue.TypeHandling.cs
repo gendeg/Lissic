@@ -214,157 +214,245 @@ public readonly partial struct VariableValue
     {
         switch (type)
         {
-            case VariableValueType.Empty:
-                return 0;
-
-            case VariableValueType.Bool:
-                Span<byte> span = writer.GetSpan(5);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Bool, span, out int bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Byte:
-                span = writer.GetSpan(4);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Byte, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.SByte:
-                span = writer.GetSpan(4);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.SByte, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.DateTimeOffset:
-                span = writer.GetSpan(40);
-                StandardFormat format = StandardFormat.Parse("O");
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.DateTimeOffset, span, out bytesWritten, format))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Decimal:
-                return WriteDecimal(rawUnmanagedValue.Decimal, writer);
-
-            case VariableValueType.Double:
-                double d = rawUnmanagedValue.Double;
-                // Whole number fast path; whole numbers below 1e15 print the same as the equivalent integer
-                if (d > -1e15d && d < 1e15d && (long)d == d && (d != 0 || !double.IsNegative(d)))
-                {
-                    span = writer.GetSpan(20);
-                    Utf8Formatter.TryFormat((long)d, span, out bytesWritten);
-                    writer.Advance(bytesWritten);
-                    return bytesWritten;
-                }
-
-                span = writer.GetSpan(32);
-                if (Utf8Formatter.TryFormat(d, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Float:
-                float f = rawUnmanagedValue.Float;
-                // Whole number fast path; whole numbers below 1e7 print the same as the equivalent integer
-                if (f > -1e7f && f < 1e7f && (int)f == f && (f != 0 || !float.IsNegative(f)))
-                {
-                    span = writer.GetSpan(11);
-                    Utf8Formatter.TryFormat((int)f, span, out bytesWritten);
-                    writer.Advance(bytesWritten);
-                    return bytesWritten;
-                }
-
-                span = writer.GetSpan(32);
-                if (Utf8Formatter.TryFormat(f, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Half:
-                float h = (float)rawUnmanagedValue.Half;
-                // Whole number fast path; whole numbers below 4096 print the same as the equivalent integer
-                if (h > -4096f && h < 4096f && (int)h == h && (h != 0 || !float.IsNegative(h)))
-                {
-                    span = writer.GetSpan(11);
-                    Utf8Formatter.TryFormat((int)h, span, out bytesWritten);
-                    writer.Advance(bytesWritten);
-                    return bytesWritten;
-                }
-
-                span = writer.GetSpan(32);
-                if (rawUnmanagedValue.Half.TryFormat(span, out bytesWritten, default, CultureInfo.InvariantCulture))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Int:
-                span = writer.GetSpan(11);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Int, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.UInt:
-                span = writer.GetSpan(11);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.UInt, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Int128:
-                span = writer.GetSpan(40);
-                if (rawUnmanagedValue.Int128.TryFormat(span, out bytesWritten, default, CultureInfo.InvariantCulture))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.UInt128:
-                span = writer.GetSpan(40);
-                if (rawUnmanagedValue.UInt128.TryFormat(span, out bytesWritten, default, CultureInfo.InvariantCulture))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Long:
-                span = writer.GetSpan(20);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Long, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.ULong:
-                span = writer.GetSpan(20);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.ULong, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.NInt:
-                span = writer.GetSpan(20);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.NInt, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.NUInt:
-                span = writer.GetSpan(20);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.NUInt, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.Short:
-                span = writer.GetSpan(6);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.Short, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
-            case VariableValueType.UShort:
-                span = writer.GetSpan(6);
-                if (Utf8Formatter.TryFormat(rawUnmanagedValue.UShort, span, out bytesWritten))
-                    writer.Advance(bytesWritten);
-                return bytesWritten;
-
+            case VariableValueType.Empty: return 0;
+            case VariableValueType.Bool: return WriteBool(writer);
+            case VariableValueType.Byte: return WriteByte(writer);
+            case VariableValueType.SByte: return WriteSByte(writer);
+            case VariableValueType.DateTimeOffset: return WriteDateTimeOffset(writer);
+            case VariableValueType.Decimal: return WriteDecimalValue(writer);
+            case VariableValueType.Double: return WriteDouble(writer);
+            case VariableValueType.Float: return WriteFloat(writer);
+            case VariableValueType.Half: return WriteHalf(writer);
+            case VariableValueType.Int: return WriteInt(writer);
+            case VariableValueType.UInt: return WriteUInt(writer);
+            case VariableValueType.Int128: return WriteInt128(writer);
+            case VariableValueType.UInt128: return WriteUInt128(writer);
+            case VariableValueType.Long: return WriteLong(writer);
+            case VariableValueType.ULong: return WriteULong(writer);
+            case VariableValueType.NInt: return WriteNInt(writer);
+            case VariableValueType.NUInt: return WriteNUInt(writer);
+            case VariableValueType.Short: return WriteShort(writer);
+            case VariableValueType.UShort: return WriteUShort(writer);
             case VariableValueType.Utf8Text:
                 Span<byte> outSpan = writer.GetSpan();
                 if (rawTextValue.Span.Length <= outSpan.Length)
                 {
                     rawTextValue.Span.CopyTo(outSpan);
                     writer.Advance(rawTextValue.Span.Length);
+                    return rawTextValue.Length;
                 }
-                else
-                    writer.Write(rawTextValue.Span);
-                return rawTextValue.Length;
+                return WriteUtf8TextLarge(writer);
         }
         return 0;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteUtf8TextLarge(IBufferWriter<byte> writer)
+    {
+        writer.Write(rawTextValue.Span);
+        return rawTextValue.Length;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteBool(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(5);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.Bool, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteByte(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(4);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.Byte, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteSByte(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(4);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.SByte, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteDateTimeOffset(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(40);
+        StandardFormat format = StandardFormat.Parse("O");
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.DateTimeOffset, span, out int bytesWritten, format))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteDecimalValue(IBufferWriter<byte> writer) => WriteDecimal(rawUnmanagedValue.Decimal, writer);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteDouble(IBufferWriter<byte> writer)
+    {
+        double d = rawUnmanagedValue.Double;
+        // Whole number fast path; whole numbers below 1e15 print the same as the equivalent integer
+        if (d > -1e15d && d < 1e15d && (long)d == d && (d != 0 || !double.IsNegative(d)))
+        {
+            Span<byte> span = writer.GetSpan(20);
+            Utf8Formatter.TryFormat((long)d, span, out int bytesWritten);
+            writer.Advance(bytesWritten);
+            return bytesWritten;
+        }
+        return WriteDoubleFormatted(d, writer);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int WriteDoubleFormatted(double d, IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(32);
+        if (Utf8Formatter.TryFormat(d, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteFloat(IBufferWriter<byte> writer)
+    {
+        float f = rawUnmanagedValue.Float;
+        // Whole number fast path; whole numbers below 1e7 print the same as the equivalent integer
+        if (f > -1e7f && f < 1e7f && (int)f == f && (f != 0 || !float.IsNegative(f)))
+        {
+            Span<byte> span = writer.GetSpan(11);
+            Utf8Formatter.TryFormat((int)f, span, out int bytesWritten);
+            writer.Advance(bytesWritten);
+            return bytesWritten;
+        }
+        return WriteFloatFormatted(f, writer);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int WriteFloatFormatted(float f, IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(32);
+        if (Utf8Formatter.TryFormat(f, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteHalf(IBufferWriter<byte> writer)
+    {
+        float h = (float)rawUnmanagedValue.Half;
+        // Whole number fast path; whole numbers below 4096 print the same as the equivalent integer
+        if (h > -4096f && h < 4096f && (int)h == h && (h != 0 || !float.IsNegative(h)))
+        {
+            Span<byte> span = writer.GetSpan(11);
+            Utf8Formatter.TryFormat((int)h, span, out int bytesWritten);
+            writer.Advance(bytesWritten);
+            return bytesWritten;
+        }
+        return WriteHalfFormatted(writer);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteHalfFormatted(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(32);
+        if (rawUnmanagedValue.Half.TryFormat(span, out int bytesWritten, default, CultureInfo.InvariantCulture))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteInt(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(11);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.Int, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteUInt(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(11);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.UInt, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteInt128(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(40);
+        if (rawUnmanagedValue.Int128.TryFormat(span, out int bytesWritten, default, CultureInfo.InvariantCulture))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteUInt128(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(40);
+        if (rawUnmanagedValue.UInt128.TryFormat(span, out int bytesWritten, default, CultureInfo.InvariantCulture))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteLong(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(20);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.Long, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteULong(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(20);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.ULong, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteNInt(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(20);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.NInt, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteNUInt(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(20);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.NUInt, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteShort(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(6);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.Short, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private int WriteUShort(IBufferWriter<byte> writer)
+    {
+        Span<byte> span = writer.GetSpan(6);
+        if (Utf8Formatter.TryFormat(rawUnmanagedValue.UShort, span, out int bytesWritten))
+            writer.Advance(bytesWritten);
+        return bytesWritten;
     }
 
     private KindMismatchException CreateKindMismatch(VariableValueType requested)
