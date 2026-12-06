@@ -114,16 +114,18 @@ namespace Lissic
         {
             TemplateRecord template = manifestLog[i];
             string visibility = LissicGenUtils.GetVisibility(template.TargetClass);
+            bool hasNamespace = template.Namespace.Length > 0;
+            string namespaceOpen = hasNamespace ? $"namespace {template.Namespace}\n{{" : "";
+            string namespaceClose = hasNamespace ? "}" : "";
 
             sb.Append($$"""
 
-namespace {{template.Namespace}}
-{{{TemplateSourceWriter.GetParentHeader(template)}}
+{{namespaceOpen}}{{TemplateSourceWriter.GetParentHeader(template)}}
     {{visibility}} partial class {{template.ClassName}}
     {
         public override int Template_Index => {{i}};
     }
-{{TemplateSourceWriter.GetParentFooter(template)}}}
+{{TemplateSourceWriter.GetParentFooter(template)}}{{namespaceClose}}
 
 """);
         }

@@ -25,7 +25,7 @@ using Lissic.Tools;
 using System;
 using System.Buffers;
 
-namespace {{templateRecord.Namespace}};
+{{(templateRecord.Namespace.Length > 0 ? $"namespace {templateRecord.Namespace};" : "")}}
 {{GetParentHeader(templateRecord)}}
 /// <summary>
 /// {{templateRecord.ClassName}} has the following properties:<br/>{{(string.IsNullOrEmpty(propertyComments) ? "\n/// <em>No properties required for this template</em>" : propertyComments)}}

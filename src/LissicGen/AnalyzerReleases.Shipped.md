@@ -2,8 +2,8 @@
 
 ### New Rules
 
-Rule ID    | Category | Severity | Notes
------------|----------|----------|--------------------
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
 LISSIC001  |  Design  |  Error   | LISSIC001_DuplicateFormatter, [Documentation](https://github.com/gendeg/Lissic/blob/main/docs/ExceptionsAndDebugging.md)
 LISSIC002  |  Design  |  Error   | LISSIC002_FilterIsNotAFactory, [Documentation](https://github.com/gendeg/Lissic/blob/main/docs/ExceptionsAndDebugging.md)
 LISSIC003  |  Design  |  Warning | LISSIC003_DuplicateFilterName, [Documentation](https://github.com/gendeg/Lissic/blob/main/docs/ExceptionsAndDebugging.md)
@@ -18,8 +18,8 @@ LISSIC008  |  Usage   |  Info    | LISSIC008_EmptyTemplateFile, [Documentation](
 
 ### New Rules
 
-Rule ID    | Category | Severity | Notes
------------|----------|----------|--------------------
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
 LISSIC009  |  Design  |  Warning | LISSIC009_DeprecatedSyntax, [Documentation](https://github.com/gendeg/Lissic/blob/main/docs/ExceptionsAndDebugging.md)
 
 
@@ -27,6 +27,6 @@ LISSIC009  |  Design  |  Warning | LISSIC009_DeprecatedSyntax, [Documentation](h
 
 ### New Rules
 
-Rule ID    | Category | Severity | Notes
------------|----------|----------|--------------------
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
 LISSIC010  |  Design  |  Error   | LISSIC010_InvalidFilterName, [Documentation](https://github.com/gendeg/Lissic/blob/main/docs/ExceptionsAndDebugging.md)

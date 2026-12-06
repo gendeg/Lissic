@@ -57,31 +57,31 @@ lissicProcessor.RenderToBuffer(myTemplate, HttpResponse.BodyWriter);
 
 The benchmarks below use Fluid's standard benchmarking job, which creates an HTML list with 100 formatted rows.
 
-| Method                     | Mean         | Error      | Ratio | Gen0     | Gen1    | Allocated  | Alloc Ratio |
-|----------------------------|-------------:|-----------:|------:|---------:|--------:|-----------:|------------:|
-| **Lissic_RenderToString**  | **9.635 us** |  0.1307 us |  1.00 |   0.5035 |       - |    18072 B |        1.00 |
-| **Lissic_RenderToBuffer**  | **8.822 us** |  0.0068 us |  0.92 |        - |       - |    **0 B** |    **0.00** |
-| DotLiquid_Render           |   187.731 us |  1.3993 us | 19.49 |  16.6016 |  0.4883 |   717184 B |       39.68 |
-| Fluid_Render               |    16.998 us |  0.1865 us |  1.76 |   1.0681 |       - |    38264 B |        2.12 |
-| Handlebars_Render          |    23.916 us |  0.3485 us |  2.48 |   3.1738 |       - |   123184 B |        6.82 |
-| RazorSlices_RenderToBuffer |    10.546 us |  0.0930 us |  1.09 |   0.2747 |       - |    10592 B |        0.59 |
-| Scriban_Render             |    73.278 us |  0.5067 us |  7.61 |   3.4180 |       - |   154040 B |        8.52 |
+| Method                     | Mean         | Allocated  |
+|----------------------------|-------------:|-----------:|
+| **Lissic_RenderToString**  | **6.582 us** |    18344 B |
+| **Lissic_RenderToBuffer**  | **5.782 us** |    **0 B** |
+| DotLiquid_Render           |   186.011 us |   717504 B |
+| Fluid_Render               |    16.559 us |    40584 B |
+| Handlebars_Render          |    26.178 us |   123504 B |
+| RazorSlices_RenderToBuffer |    11.320 us |    10592 B |
+| Scriban_Render             |    73.207 us |   154776 B |
 
 ##### Large Benchmark
 
 Renders a "Catalog" page with 96 products in 8 categories.  Each product has 4 tags, 3 variants in a table, and 3 reviews.  The benchmark features nested loops, boolean decisions, and several common filters.
 
-| Method                     | Mean         | Error      | Ratio | Gen0     | Gen1    | Gen2    | Allocated  | Alloc Ratio |
-|----------------------------|-------------:|-----------:|------:|---------:|--------:|--------:|-----------:|------------:|
-| Lissic_RenderToString      |   225.724 us |  1.3055 us |  1.00 |  12.4512 | 12.4512 | 12.4512 |   368720 B |        1.00 |
-| **Lissic_RenderToBuffer**  |**154.339 us**|  0.2282 us |  0.68 |        - |       - |       - |    **0 B** |    **0.00** |
-| DotLiquid_Render           | 3,019.152 us | 23.5912 us | 13.38 | 222.6563 | 70.3125 | 11.7188 | 10730544 B |       29.10 |
-| Fluid_Render               |   540.491 us |  1.6578 us |  2.39 |  13.6719 | 13.6719 | 13.6719 |   971080 B |        2.63 |
-| Handlebars_Render          |   586.686 us |  7.3129 us |  2.60 |  24.4141 | 11.7188 | 11.7188 |  1355712 B |        3.68 |
-| RazorSlices_RenderToBuffer |   191.728 us |  1.4913 us |  0.85 |   5.3711 |  0.2441 |  0.2441 |   199176 B |        0.54 |
-| Scriban_Render             | 1,302.858 us | 13.3290 us |  5.77 |  23.4375 | 23.4375 | 23.4375 |  1776696 B |        4.82 |
+| Method                     | Mean         | Allocated  |
+|----------------------------|-------------:|-----------:|
+| Lissic_RenderToString      |   145.752 us |   368720 B |
+| **Lissic_RenderToBuffer**  | **77.461 us**|    **0 B** |
+| DotLiquid_Render           | 2,944.855 us | 10099824 B |
+| Fluid_Render               |   369.721 us |   875736 B |
+| Handlebars_Render          |   583.000 us |  1355712 B |
+| RazorSlices_RenderToBuffer |   191.940 us |   199176 B |
+| Scriban_Render             | 1,290.386 us |  1776784 B |
 
-<sup>*All benchmarks were captured with BenchmarkDotNet, on a 9800X3D with 32GB of RAM, using the latest versions of each library (as of 30 Oct 2026, including pre-release version for Fluid)*</sup>
+<sup>*All benchmarks were captured with BenchmarkDotNet using .NET 10 on Windows 11, on a 9800X3D with 32GB of RAM, using the latest versions of each library (as of 5 Dec 2026)*</sup>
 
 ---
 
@@ -91,11 +91,3 @@ Huge thank you to Andrew Lock and his [Creating a Source Generator](https://andr
 
 Benchmarks derived from the suite created by Sébastien Ros and [Fluid](https://github.com/sebastienros/fluid).
 
----
-
-### Feature Wishlist
-
-None of the following is guaranteed, and items may be added or removed without any notice.  However, this is what the current wishlist looks like:
-- Add support for literal text in loops
-- Add logging hooks
-- Support external data sources (e.g. JSON files/objects)

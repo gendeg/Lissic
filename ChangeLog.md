@@ -1,3 +1,47 @@
+#### Version 0.4.0 (2026-Dec-05)
+
+- Major performance improvements (using new "small benchmark", see below)
+  - Large Benchmark to Buffer: 156 us -> 77 us
+  - Large Benchmark to String: 221 us -> 146 us
+  - Small Benchmark to Buffer: 9.6 us -> 5.8 us
+  - Small Benchmark to String: 10.5 us -> 6.6 us
+- BREAKING: Updated public API
+  - Added to public API:
+    - `TemplateParsingException`
+  - No longer public:
+    - `LissicConfig` class
+    - `VariableValue.CreateKindMismatch()`
+    - `FilterRegistry.TryCreate()`
+    - `HtmlSafeSearch` class
+    - `UnknownTagDebug` class
+  - Removed (no longer needed):
+    - `ITemplateValue`
+    - `HtmlSafeSearch.Escapes`
+  - Still public, but hidden by editors/IDEs:
+    - `LissicTemplate.Template_Index`
+    - `LissicTemplate.Get_BranchKey()`
+    - `LissicTemplate.Get_Part()`
+    - `LissicTemplate.Get_VariableString()`
+    - `LissicTemplate.Get_VariableUtf8()`
+    - `LissicTemplate.Get_Loop()`
+    - `LissicTemplate.Stream_Variable()`
+  - `PooledByteWriter` changes:
+    - `Length` is now a property with private set (was a public field)
+    - `Advance()` now throws when receiving an invalid count
+    - `Dispose()` now prevents returning an array to the pool multiple times (like the rest of `PooledByteWriter`, this is not thread safe)
+    - Attempting to write to a disposed `PooledByteWriter` will throw `ObjectDisposedException`
+  - `Get_VariableUtf8` is now a reserved tag name
+  - `Has_Value` and `Inherited_Values` are no longer reserved names
+- BREAKING: `Half`, `Int128` and `UInt128` values are now written with invariant culture
+- Fixed tags names "name", "writer", "keyName" or "variableName" not compiling
+- `OutputSizeThreshold` = 0 now means no limit, as documented
+- Very large `repeat` filters now throw instead of overflowing
+- Fixed templates in global namespace not compiling
+- LissicGen dependency version requirements updated to minimum supported by .NET 8
+- Small benchmark changed to alternate between whole numbers and numbers with decimals
+  - This disproportionately hurts Lissic relative to its contemporaries because one of the optimizations specifically targets whole numbers, but it provides a more representative benchmark
+
+
 #### Version 0.3.1 (2026-Dec-02)
 
 - Fix `UnknownBranchKeyDebugMode` and `UnknownTagDebugMode` options not working, even in debug builds
