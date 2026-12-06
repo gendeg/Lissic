@@ -30,10 +30,10 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
     private void RenderToBuffer(LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
         if (LissicConfig.EnableCycleDetection && !state.ProcessedTemplates.Add(template))
-            throw new TemplateRenderException($"Cycle detected: Template of type {template.GetType().Name} is already being processed.");
+            ThrowCycleDetected(writer, template);
 
         if (state.RecursionDepth++ >= LissicConfig.RecursionDepthLimit)
-            throw new TemplateRenderException($"Maximum template recursion depth of {LissicConfig.RecursionDepthLimit} exceeded.");
+            ThrowRecursionLimit(writer);
 
         try
         {
@@ -42,7 +42,7 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
             {
                 ProcessNode(node, template, writer, ref state);
                 if (LissicConfig.OutputSizeThreshold > 0 && state.BytesWritten > LissicConfig.OutputSizeThreshold)
-                    throw new TemplateRenderException($"Output size exceeded the threshold of {LissicConfig.OutputSizeThreshold} bytes.");
+                    ThrowOutputSize(writer);
             }
         }
         finally
@@ -59,29 +59,6 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
         RenderToBuffer(template, buffer);
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
-
-    // The following methods are seaprate from the main logic, and use no inlining,
-    // so they are less likley to affect the compiler's inlining decisions
-    // (i.e. before the JIT removes them in Release builds)
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ReportEmptyBranchKey(IBufferWriter<byte> writer, ReadOnlySpan<char> branchName) =>
-        UnknownTagDebug.Handle(writer, $"Branch key for '{branchName}' is empty.  No branch key was provided or the value is empty.");
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ReportUnknownBranchKey(IBufferWriter<byte> writer, string key, ReadOnlySpan<char> branchName) =>
-        UnknownTagDebug.HandleKey(writer, $"No option found for branch key '{key}' in branch '{branchName}'");
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ReportMissingPart(IBufferWriter<byte> writer, string name) =>
-        UnknownTagDebug.Handle(writer, $"Part '{name}' not found");
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ReportMissingVariable(IBufferWriter<byte> writer, string name) =>
-        UnknownTagDebug.Handle(writer, $"Missing value for variable '{name}'");
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ReportMissingLoop(IBufferWriter<byte> writer, string name) =>
-        UnknownTagDebug.Handle(writer, $"Loop '{name}' not found");
 
     private void ProcessBranch(BranchNode branchNode, LissicTemplate template, IBufferWriter<byte> writer, ref RenderState state)
     {
@@ -126,7 +103,7 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
             {
                 ProcessNode(node, template, writer, ref state);
                 if (LissicConfig.OutputSizeThreshold > 0 && state.BytesWritten > LissicConfig.OutputSizeThreshold)
-                    throw new TemplateRenderException($"Output size exceeded the threshold of {LissicConfig.OutputSizeThreshold} bytes.");
+                    ThrowOutputSize(writer);
             }
         }
         else
@@ -258,6 +235,37 @@ public class LissicProcessor(TemplateCache partCache): ILissicProcessor, IDispos
             RenderToBuffer(loop.Value.GetChild(i), writer, ref state);
         }
     }
+
+    // The following methods are seaprate from the main logic, and use no inlining,
+    // so they are less likley to affect the compiler's inlining decisions
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportEmptyBranchKey(IBufferWriter<byte> writer, ReadOnlySpan<char> branchName) =>
+        UnknownTagDebug.Handle(writer, $"Branch key for '{branchName}' is empty.  No branch key was provided or the value is empty.");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportUnknownBranchKey(IBufferWriter<byte> writer, string key, ReadOnlySpan<char> branchName) =>
+        UnknownTagDebug.HandleKey(writer, $"No option found for branch key '{key}' in branch '{branchName}'");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportMissingPart(IBufferWriter<byte> writer, string name) =>
+        UnknownTagDebug.Handle(writer, $"Part '{name}' not found");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportMissingVariable(IBufferWriter<byte> writer, string name) =>
+        UnknownTagDebug.Handle(writer, $"Missing value for variable '{name}'");
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ReportMissingLoop(IBufferWriter<byte> writer, string name) =>
+        UnknownTagDebug.Handle(writer, $"Loop '{name}' not found");
+
+    private static void ThrowCycleDetected(IBufferWriter<byte> writer, LissicTemplate template) =>
+        throw new TemplateRenderException($"Cycle detected: Template of type {template.GetType().Name} is already being processed.");
+
+    private static void ThrowRecursionLimit(IBufferWriter<byte> writer) =>
+        throw new TemplateRenderException($"Maximum template recursion depth of {LissicConfig.RecursionDepthLimit} exceeded");
+
+    private static void ThrowOutputSize(IBufferWriter<byte> writer) =>
+        throw new TemplateRenderException($"Output size exceeded the threshold of {LissicConfig.OutputSizeThreshold} bytes.");
 
 
     public void Dispose()

@@ -15,7 +15,7 @@ public abstract class BaseBenchmarks
     {
         for (int i = 0; i < ProductCount; i++)
         {
-            var product = new Item("Name" + i, i, Lorem);
+            var product = new Item("Name" + i, i * 1.5f, Lorem);
             Products.Add(product);
         }
     }

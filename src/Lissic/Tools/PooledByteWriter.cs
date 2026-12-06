@@ -20,9 +20,7 @@ public class PooledByteWriter : IDisposable, IBufferWriter<byte>
     {
         if ((uint)count > (uint)(buffer.Length - Length))
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            ArgumentOutOfRangeException.ThrowIfNegative(count);
-            throw new InvalidOperationException($"Cannot advance {count} bytes; only {buffer.Length - Length} bytes are available.");
+            ThrowInvalidAdvance(count);
         }
         Length += count;
     }
@@ -63,6 +61,13 @@ public class PooledByteWriter : IDisposable, IBufferWriter<byte>
     public void Reset()
     {
         Length = 0;
+    }
+
+    private void ThrowInvalidAdvance(int count)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        throw new InvalidOperationException($"Cannot advance {count} bytes; only {buffer.Length - Length} bytes are available.");
     }
 
     public byte[] ToArray()
